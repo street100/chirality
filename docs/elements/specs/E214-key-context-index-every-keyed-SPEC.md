@@ -3,7 +3,7 @@ element: E214
 slug: key-context-index-every-keyed
 title: "**The key-and-context index: every keyed output carries an erased key term and its use label, so an output used under another opened root …"
 design: arcs/parts/crypto-primitives-K36.md
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -96,7 +96,7 @@ a1 to a3 (`.../scratchpad/K36-revisit/`) fail as CP-82 records.
 | the module holding `with-root` (design asks the SPEC to name it, `:288`) | `kr` stays inside its module once GAP-28 allows it (`:168`); a root opens as `E216`'s `(Node i)` (`:170`); `Node` sits beside this element's module (`docs/arcs/parts/crypto-primitives-K35.md:312`) | `with-root` must build `kr`, so under a rule where only the defining module builds a value it sits in `KeyIx`'s module. Its callback takes `(Node i)` and it builds the root node, so `Node` and its constructor must be visible there. A `Node` module that imports `KeyIx` makes that a cycle | constrains. `with-root`, `KeyIx` and `Node` share `lib/crypto/keyix.chiral`: `E216` lands `Node`, `derive-node` and `derive-key` in this file. The alternative is an N54 form that lets a kept constructor reach one named module. Both go to their owners as conditions (§5) |
 | `lib/crypto/` and the compiler's closure | not stated | `E244`'s probe counts no `(module crypto/` in the compiler's blob (`docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:69`). `lib/evidence/blob-owner.chiral:6-12` imports nothing under `crypto/`, `module/`, `lowering/` or `typing/` | agrees. No step touches the compiler's closure, so no generations are owed. Each step re-runs the count and stops if it is non-zero |
 | `E207`'s `crypto/domain` (`DeriveUse`, `DuplexUse`, `TagLen`) | the label sums of `docs/elements/specs/E207-domain-separator-SPEC.md:96-98` | `E207` is `design` in the ledger, its SPEC `audited`; `lib/crypto/domain.chiral` does not exist | constrains. Step 1 imports `crypto/domain` and waits on `E207` built |
-| the census's carrier (`:244`) | a source scan as `prog/prose-lint.prog` reads files, or a signature walk over the loaded blob | `lib/evidence/blob-owner.chiral` reads a resolved blob into keyed extents (`bo-read`, `:142`; `bo-split`, `:139`; `BoExt` keyed by module name, `:46`), each extent's imports (`bo-imports`, `:159`) and its forms as `Sexp`. `E219`'s census and `E244`'s row 16a run on it (`docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:63`) | agrees, and picks it: the census is a native judge over `evidence/blob-owner`, reading each `def` and `declare` type and each `data` field as written. A walk over the loaded `Sig` would link `module/` and `typing/` into a judge, which `blob-owner`'s closure rule avoids. It reads the blob, not the checked program, so a fixture the census names need not load (`:284`, mutant b) ⚑ *2026-11-22, CP-99: the carrier is the file listing, each listed file read alone with `surface/sexp`, no blob and no `blob-owner`, since `bo-read`'s extents can be forged or swallowed (PRB-235); §7, the listing* |
+| the census's carrier (`:244`) | a source scan as `prog/prose-lint.prog` reads files, or a signature walk over the loaded blob | `lib/evidence/blob-owner.chiral` reads a resolved blob into keyed extents (`bo-read`, `:142`; `bo-split`, `:139`; `BoExt` keyed by module name, `:46`), each extent's imports (`bo-imports`, `:159`) and its forms as `Sexp`. `E219`'s census and `E244`'s row 16a run on it (`docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:63`) | agrees, and picks it: the census is a native judge over `evidence/blob-owner`, reading each `def` and `declare` type and each `data` field as written. A walk over the loaded `Sig` would link `module/` and `typing/` into a judge, which `blob-owner`'s closure rule avoids. It reads the blob, not the checked program, so a fixture the census names need not load (`:284`, mutant b) ⚑ *2026-11-22, CP-99: the carrier is the file listing, each listed file read alone with `surface/sexp`, no blob and no `blob-owner`, since `bo-read`'s extents can be forged or swallowed (PRB-235); §7, the listing* ⚑ *2026-11-22, bounded re-audit: each type is read through the parser's own `parse`, `extract-2` and `parse-field-spec` (`lib/surface/parse.chiral:164`, `:84`, `:599`), so the census holds no second copy of a parser rule (§8, one reader)* |
 | the census's reach (`:284` (a)) | every extent under `crypto/` beside every importer of `crypto/keyix`; today's non-carriers pinned whole, each beside the row that moves it, `K55` to `K59` for the keyed ones | `lib/crypto/` holds six modules today: `chacha`, `keccak-p`, `poly1305`, `prim`, `shamir`, `shamir-refresh`, none importing `crypto/keyix`. `keccak-p` is the permutation and `prim` GF(256) arithmetic (`lib/crypto/prim.chiral:1`, `:19-20`), no key entering either. `shamir-refresh` is `E221`, whose row is `K62`, and `K62`'s row owes "the brand (E214)" (`docs/arcs/crypto-primitives-arc.md:1257`); the design's `K55` to `K59` omits it | constrains. A blob reaches only what its root imports, so the tree row's root is written by the front end from `ls lib/crypto/*.chiral` and a grep of `lib/` and `prog/` for `(import "crypto/keyix")`, and a new file joins it unasked. The pinned set: `crypto/chacha` (`K57`), `crypto/poly1305` (`K55`, `K56`, `K58`), `crypto/shamir` (`K59`), `crypto/shamir-refresh` (`K62`). `keccak-p` and `prim` take the empty line in step 4. The `K62` omission is returned to the design as drift (§5) |
 | the exits' mark | two named exits per module, counted as `secret-reveal` is (`:238`; `lib/capability/secret.chiral:41`); `keyix`'s byte reader a third (`docs/arcs/parts/crypto-primitives-K36.md:284` (a)) | a census over surface forms cannot tell a send exit returning `Bytes` from a plaintext-returning entry such as `E244`'s `unwrap` (`docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:128`). A keyed module's cipher reads the key's bytes, and `key` kept in `keyix` leaves it no `case` on `Key` | constrains. The exits go through one record, `(data Wire () (wire (wb Bytes)))`: a send exit is a def from an indexed output to `Wire`, a receive exit a def from `Wire` to an indexed output. r7 runs this form. `keyix` holds one reader, `key-bytes`, from `(Key i)` to `Bytes`; b1 runs a cipher through it |
 | the guarantee line's carrier | each module states one of four arms (`:239`); every `crypto/` extent states one, the empty one where no key enters, the label sums included (`:284` (a)) | a name is unique blob-wide (`lib/evidence/blob-owner.chiral:24-27`), so a fixed def name collides across modules. `crypto/domain` imports only `prelude/prelude` (`docs/elements/specs/E207-domain-separator-SPEC.md:62`, `:91`) and `keyix` imports `crypto/domain` for `DeriveUse`, so a `KeyGuar` in `keyix` puts `domain`'s line in a cycle | constrains. `(data KeyGuar () (g-brand) (g-path) (g-label) (g-tag))` in its own `lib/crypto/keyguar.chiral`, importing only `prelude/prelude`; each read extent holds exactly one def typed `(List KeyGuar)`, found by its type, its name free |
@@ -259,13 +259,13 @@ a1 to a3 (`.../scratchpad/K36-revisit/`) fail as CP-82 records.
   end writes the tree row's root.
 - **Change:** over `bo-read` of each root's blob, the census reads every
   extent whose module name starts `crypto/` and every extent whose
-  `bo-imports` holds `crypto/keyix` (design `:284` (a)). In each read extent: ⚑ *2026-11-22, CP-99: read each listed file alone; a `crypto/` module is a file keyed `crypto/<p>` by its path, an importer a file whose own top-level forms hold `(import "crypto/keyix")`; no extent and no `bo-imports` is read (§7, the listing).*
-  - an **indexed type** is a `data` whose first parameter's kind is `KeyIx`; ⚑ *CP-99: every parameter kind is also classified by step 6's head rule (§7, item 4).*
+  `bo-imports` holds `crypto/keyix` (design `:284` (a)). In each read extent: ⚑ *2026-11-22, CP-99: read each listed file alone; a `crypto/` module is a file keyed `crypto/<p>` by its path, an importer a file whose own top-level forms hold `(import "crypto/keyix")`; no extent and no `bo-imports` is read (§7, the listing).* ⚑ *Re-audit: an importer is a file whose import forms name `crypto/keyix` or any module that carries it under `E331`'s `carry` mark, closed transitively (§8, the reach through `carry`).*
+  - an **indexed type** is a `data` whose first parameter's kind is `KeyIx`; ⚑ *CP-99: every parameter kind is also classified by step 6's head rule (§7, item 4).* ⚑ *Re-audit: a `data` with exactly one parameter of kind `KeyIx`, at any position, its index the argument there; two or more such parameters are named (§8, the index at any parameter).*
     a **key** is `Key` or `Node`; an **indexed output** is an indexed type ⚑ *2026-11-22: `E216` step 4 adds `Ratchet` to this key set in the commit that declares it (`docs/elements/specs/E216-derivation-hierarchy-key-held-by-SPEC.md`).*
     other than a key;
   - a `def` or `declare` **names a key** when a domain position's type holds
     a key or an indexed type anywhere within it (`:284` (c)); ⚑ *CP-99: under any of `->`, `=>`, `->1`, `=>1`, the binder's quantity and name included in the item scanned (§7, items 1 and 2).*
-  - such a def's result head is an indexed type, `Unit`, `Wire`, or a binder
+  - such a def's result head is an indexed type, `Unit`, `Wire`, or a binder ⚑ *Re-audit: `Wire` only for a send exit, whose domain holds no key; a binder only when no function argument feeds it (§8, the result rule's two escapes).*
     of its own arrow, which is parametric and cannot carry a key's bytes
     (`:284` (b)); any other result is named, save the opener of step 6 and
     `keyix`'s byte reader; ⚑ *CP-99: an indexed type is read through `Maybe` here and at the exits (§7, through `Maybe`).*
@@ -278,7 +278,7 @@ a1 to a3 (`.../scratchpad/K36-revisit/`) fail as CP-82 records.
     prints its arms, or `empty`. An extent with none is a non-carrier: a
     `crypto/` extent in the pinned set prints `pinned` beside its row, and
     any other non-carrier is named.
-  The tree row's root is written by the front end, one `import` per ⚑ *CP-99: no root is written; the front end lists `lib/` and `prog/` at any depth and the judge decides the reach (§7, the listing).*
+  The tree row's root is written by the front end, one `import` per ⚑ *CP-99: no root is written; the front end lists `lib/` and `prog/` at any depth and the judge decides the reach (§7, the listing).* ⚑ *Re-audit: every import extension under `$L` and `.prog` roots under `prog/` (§8, the listing front end).*
   `lib/crypto/*.chiral` and per `lib/` or `prog/` module that imports
   `crypto/keyix`, so a new file is read unasked. Rows: **C1** the base
   fixture passes and prints its two exits and four arms; **C2** a fixture
@@ -291,7 +291,7 @@ a1 to a3 (`.../scratchpad/K36-revisit/`) fail as CP-82 records.
   set equals the pin whole, `crypto/chacha` (`K57`), `crypto/poly1305`
   (`K55`, `K56`, `K58`), `crypto/shamir` (`K59`) and `crypto/shamir-refresh`
   (`K62`), and no extent is named. A new keyed module outside the index
-  reddens C6, and a module moved onto it shrinks the pin in the same commit. ⚑ *CP-99: C6's expected print gains the rows of §7's C6 table, each in the commit that lands second.*
+  reddens C6, and a module moved onto it shrinks the pin in the same commit. ⚑ *CP-99: C6's expected print gains the rows of §7's C6 table, each in the commit that lands second.* ⚑ *Re-audit: `crypto/otk` also joins the key set (§8).*
 - **Mutants:** **M5** the base fixture gains a def from `(Key i)` alone to
   `Bytes` (the design's mutant c): red {C1}. **M6** the reach cut back to
   `keyix` importers (mutant a): `crypto/bare` passes unread and the tree's
@@ -300,7 +300,7 @@ a1 to a3 (`.../scratchpad/K36-revisit/`) fail as CP-82 records.
   reading rules. The reach outside `crypto/` is sound only once `N54` keeps
   `key` (and `E216`'s `Node` constructor) in `keyix` and `N53`/`E331` scopes
   names by import, so a module that reads key bytes imports `keyix` and is
-  read (`:284` (a)). ⚑ *2026-11-22, CP-99: rests on neither `blob-owner` nor `E219`'s reading rules, and waits on neither `crypto-primitives/K76` nor `records/author-calls.md:830`; rows C13 to C15, mutants M13 to M15 (§7).*
+  read (`:284` (a)). ⚑ *2026-11-22, CP-99: rests on neither `blob-owner` nor `E219`'s reading rules, and waits on neither `crypto-primitives/K76` nor `records/author-calls.md:830`; rows C13 to C15, mutants M13 to M15 (§7).* ⚑ *Re-audit: rests on `surface/parse` for every type read and on `E331`'s `carry` for the reach; adds rows C19, C20, mutants M18 to M20, M23, M24 (§8).*
 - **Size:** M, about 150 judge lines, the root writer in the front end and
   five fixtures.
 
@@ -310,7 +310,7 @@ a1 to a3 (`.../scratchpad/K36-revisit/`) fail as CP-82 records.
 - **Change:** two readings on step 5's census.
   - **Openers** (`:284` (c)): an unindexed result, a plaintext or a
     verify's `Bool`, passes only where the domain also holds an indexed
-    output whose first index is the same term, read as written, as a key's
+    output whose first index is the same term, read as written, as a key's ⚑ *Re-audit: "its index", the one `KeyIx`-kinded argument (§8).*
     index in that domain. `fopen` passes; a def from a key alone to unindexed
     data is the leak. A body that returns key bytes under an opener's
     signature is outside the census, as the tag's run-time refusal is, and
@@ -320,7 +320,7 @@ a1 to a3 (`.../scratchpad/K36-revisit/`) fail as CP-82 records.
     `data` or `porttype` declared in the blob, a `base-senv` name
     (`lib/surface/parse.chiral:507`), `type`, an arrow, or a binder of the
     enclosing arrow; any other head, such as a def standing for a type, is
-    named and never passed. ⚑ *CP-99: the set also holds the four arrow heads and `refine`, reads data parameter kinds, and names a signature that binds one spelling twice (§7, the signature reading).*
+    named and never passed. ⚑ *CP-99: the set also holds the four arrow heads and `refine`, reads data parameter kinds, and names a signature that binds one spelling twice (§7, the signature reading).* ⚑ *Re-audit: read on the parser's `Surf`: `s-arr`, `s-refine`, `s-type`, `s-var`, `s-app`; any other constructor in a type is named (§8, one reader).*
   Rows: **C7** a fixture with a def from `(Node i)` to `Bytes` is named;
   **C8** a fixture opener from `(Key i)` and `(FCt j u)` to `Bytes`, `j` a
   second binder, is named; **C9** a fixture naming a type-level def
@@ -329,7 +329,7 @@ a1 to a3 (`.../scratchpad/K36-revisit/`) fail as CP-82 records.
 - **Mutants:** **M7** the key set drops `Node`: red {C7}. **M8** the opener's
   same-term test dropped, so any indexed output in the domain admits: red
   {C8}. **M9** the head rule dropped (the design's mutant b): red {C9}.
-- **Rests on:** step 5; `E216`'s `Node`. ⚑ *CP-99: rows C11, C12, C16, mutants M11, M12, M16, M17 (§7).*
+- **Rests on:** step 5; `E216`'s `Node`. ⚑ *CP-99: rows C11, C12, C16, mutants M11, M12, M16, M17 (§7).* ⚑ *Re-audit: rows C17, C18, mutants M21, M22 (§8).*
 - **Size:** S, about 60 judge lines and three fixtures.
 
 ### Step 7: forgery, check 5
@@ -358,14 +358,14 @@ a1 to a3 (`.../scratchpad/K36-revisit/`) fail as CP-82 records.
   refused, M1 to M4 each on their red set; after step 4, the re-run phases
   unchanged; after step 5, C1 to C6 `ok`, M5 and M6 on theirs; after step 6,
   C7 to C9 `ok`, M7 to M9 on theirs; after step 7, F1 and F2 `ok`, M10 on
-  its own. `registration.sh` stays green. ⚑ *CP-99: step 5 adds C13 to C15 with M13 to M15, step 6 adds C11, C12, C16 with M11, M12, M16, M17 (§7); `E216` step 4 adds C10, MK1 and MK2.*
+  its own. `registration.sh` stays green. ⚑ *CP-99: step 5 adds C13 to C15 with M13 to M15, step 6 adds C11, C12, C16 with M11, M12, M16, M17 (§7); `E216` step 4 adds C10, MK1 and MK2.* ⚑ *Re-audit: step 5 also adds C19, C20 with M18 to M20, M23, M24; step 6 adds C17, C18 with M21, M22 (§8).*
 - **Named phase:** "the key-and-context index (E214)", `keyix.sh`, at the
   number step 0 claims (192 free on 2026-11-22).
 - **Mutant:** M1 to M10 above, each run by the front end, each reddening
   exactly its pinned set. An unchanged or empty mutant reads red, as
   `prog/gate-shamir.chiral:641-648` does.
 - **Done when:** `tools/test/run-tests.sh` dispatches `keyix.sh`, every row
-  prints `ok`, and all ten mutants run and redden exactly their rows. ⚑ *CP-99: seventeen mutants, M1 to M17.*
+  prints `ok`, and all ten mutants run and redden exactly their rows. ⚑ *CP-99: seventeen mutants, M1 to M17.* ⚑ *Re-audit: twenty-four, M1 to M24 (§8).*
 
 ## 5. Residue and links
 
@@ -510,9 +510,9 @@ key. What it reads, and where each fact comes from:
 
 | fact | from a resolved blob, as written | from the listing |
 |---|---|---|
-| which modules are read | extents keyed `crypto/`, and extents whose `bo-imports` holds `crypto/keyix` | files under `lib/crypto/` at any depth; files under `lib/` and `prog/` whose own top-level forms hold `(import "crypto/keyix")`, read by the judge |
+| which modules are read | extents keyed `crypto/`, and extents whose `bo-imports` holds `crypto/keyix` | files under `lib/crypto/` at any depth; files under `lib/` and `prog/` whose own top-level forms hold `(import "crypto/keyix")`, read by the judge ⚑ *re-audit: every import extension, `.prog` roots, and the `carry` closure (§8)* |
 | each module's forms | `bo-split` at in-band markers | the file read alone by `read-all-str` (`lib/surface/sexp.chiral:272`) |
-| which names are keys, indexed types, `Wire`, `KeyGuar` | declarations in read extents | declarations in read files. A module that names `KeyIx`, `Key` or `Node` imports `crypto/keyix` once `E331` scopes names by import, so every indexed type is declared in a read file |
+| which names are keys, indexed types, `Wire`, `KeyGuar` | declarations in read extents | declarations in read files. A module that names `KeyIx`, `Key` or `Node` imports `crypto/keyix` once `E331` scopes names by import, so every indexed type is declared in a read file ⚑ *re-audit: false as written; under `E331` a module sees `keyix`'s names through any import that carries it (`docs/elements/specs/E331-import-scope-SPEC.md:20-22`), so the reach is the `carry` closure (§8)* |
 | which heads are declared types (step 6) | `data` and `porttype` declared in the blob | `data` and `porttype` declared at top level in any listed file; a head that a read file defines by `def` or `declare` is named before that set is consulted |
 
 **No fact the census reads is one only a resolved blob carries.** The blob
@@ -528,12 +528,12 @@ Steps 5 and 6 wait on neither `K76`, `records/author-calls.md:830` nor `:832`.
   One `module <key>` line per file, the key the path below the listed root
   less `.chiral` (`MAP.md:54-64`), so a fixture at
   `tools/test/samples/e214/<row>/crypto/bare.chiral` keys `crypto/bare`, and
-  `files` and `links` counts. It writes no root and decides no verdict.
+  `files` and `links` counts. It writes no root and decides no verdict. ⚑ *Re-audit: as written it listed `.chiral` alone and held `prog/` to the module-key grammar, which 12 of today's `prog/*.chiral` paths miss (`prog/samples/e106_reject_drop_tail.chiral`, `prog/demo/_ref.chiral`); §8, the listing front end, replaces this bullet's predicates.*
 - **The judge** drops `evidence/blob-owner` from its imports and reads each
   listed file itself. Row **C14**: red unless `links` is 0, the `module` lines
   number exactly `files`, each key fits the path grammar and no key repeats,
   across `lib/`, `prog/` and the fixture directory (`E407`'s W1 form,
-  `docs/elements/specs/E407-output-budget-check-every-primitive-SPEC.md:243-246`).
+  `docs/elements/specs/E407-output-budget-check-every-primitive-SPEC.md:243-246`). ⚑ *Re-audit: and at least one file; under a red C14 nothing else is judged; the rule lives in one shared module (§8).*
 - A file whose text fails to read as a complete datum sequence is named `unread <key>`.
   A top-level `(end-module ...)` in a listed file is named, since only the
   resolver writes one (`lib/typing/kernel.chiral:207`).
@@ -547,18 +547,18 @@ subdirectory of `lib/crypto/` is read whether anything imports it or not
 What the listing does not catch:
 
 - a module outside `lib/`, `prog/` and the row's fixture directory, as the
-  blob form's root writer (`:281-283`) did not;
+  blob form's root writer (`:281-283`) did not; ⚑ *re-audit: owner and reach in §8, the limits*
 - a name told apart from another by its binding: the census identifies
   names by spelling, as the blob form did. Before `E331`, blob order scopes
   names (PRB-112), which step 5 already rests on (`:300-303`). The declared
   set spans every listed file, so a head spelled like a `data` some unrelated
   file declares passes unless a read file defines that spelling; under
   `E331` an alias that hides a key must name `KeyIx`, `Key`, `Node` or an
-  indexed type, sits in a read file, and is named;
+  indexed type, sits in a read file, and is named; ⚑ *re-audit: owner `enforcement/N53` (`E331`), §8*
 - what links: the census reads text per file, as the blob form read text per
-  extent, and judges no linked program;
+  extent, and judges no linked program; ⚑ *re-audit: owner in §8*
 - a swallow's real effect: in a blob the swallowed forms are never installed,
-  and the census reads them anyway, which can only add names.
+  and the census reads them anyway, which can only add names. ⚑ *re-audit: no hole; a swallow's opening file is `unread` and red, owner of the defect PRB-235 (§8)*
 
 ### The signature reading, held by the census
 
@@ -571,7 +571,7 @@ is named, a false positive and a visible red.
    (`lib/surface/parse.chiral:183-186`). Every item but the last is a domain
    item; the last is the codomain, read again when it is an arrow. Under `=>`
    and `=>1` a first item headed `row` (`lib/surface/parse.chiral:423-427`)
-   is scanned as a domain item and read as no binder.
+   is scanned as a domain item and read as no binder. ⚑ *Re-audit: read as the parser's one `s-arr` with its `lin` and `row` fields, no head list of the census's own (§8, one reader).*
 2. **What names a key.** A key or an indexed type spelled anywhere in a
    domain item, the binder's quantity and name included. The test reads no
    binder shape, so no binder reading hides a key:
@@ -582,22 +582,22 @@ is named, a false positive and a visible red.
    (`lib/surface/parse.chiral:49-80`). Binder names serve the result rule (a
    binder of its own arrow) and the opener's same-term test alone. A
    signature that binds one spelling twice is named (row C16), so within one
-   signature a spelling is one binder.
+   signature a spelling is one binder. ⚑ *Re-audit: a binder is an `sbind` the parser built (`lib/surface/parse.chiral:491-495`), its name `"_"` when `try-qbinder` refused the item; no copy (§8).*
 4. **Kinds.** A `data` parameter is `(name kind)` as `build-params` takes it
    (`lib/surface/parse.chiral:580-595`). Every parameter kind is classified by
    the head rule as a field type is, so a kind spelled as a def is named
-   (row C12), the class of P6.
+   (row C12), the class of P6. ⚑ *Re-audit: split by `extract-2` and read by `parse`, as `build-params` does (§8).*
 5. **Heads.** The closed set of `:318-323` gains the four arrow heads with
    their items, and `refine`: its first item is classified as a type, and its
    predicates (`lib/surface/parse.chiral:389-395`) are classified as no type
    and scanned for key spellings only. `lib/crypto/keccak-p.chiral:31` and
    `:60` type domains `(refine I64 (>= 0) (< 5))`, so the rule as written
    named `crypto/keccak-p`, and §2's head row (`:103`) read the live heads as
-   base types, `List` and each module's own `data`.
+   base types, `List` and each module's own `data`. ⚑ *Re-audit: held; read on `s-refine`'s `base` and `atoms` (§8, item 6 of the press).*
 6. **Forms read.** `def`, `declare` and `extern` types; `data` and `porttype`
    fields and parameter kinds. Any other top-level head in a read file save
    `import` and `module` is named. `lib/crypto/` holds no `extern`,
-   `porttype`, `target` or `profile` today (grep).
+   `porttype`, `target` or `profile` today (grep). ⚑ *Re-audit: a `def` with no type of its own is read at its name's `declare` in the same file, and named where none is (`lib/crypto/prim.chiral:48-49`); §8.*
 
 The copied piece is `try-qbinder`'s rule, a second reading of one parser
 function, the class of `docs/arcs/parts/crypto-primitives-K76.md:465`. A
@@ -608,7 +608,7 @@ window opens only on a parser change, and C11's `w` and `1` binders and C16
 hold today's reading. `records/findings.md:2308` (FD-67) and `:2546` (FD-70)
 pin the published rule that two readers of one input agree by one grammar.
 `K76`'s record, once built, would retire the copy; moving onto it is a later
-revisit and no wait.
+revisit and no wait. ⚑ *Re-audit: superseded. The census reads through the parser's own functions, so no rule is copied and this window does not open (§8, one reader).*
 
 ### Through `Maybe`
 
@@ -651,9 +651,9 @@ census's or the module's.
 
 | mutant | the edit | red set |
 |---|---|---|
-| M11 | the arrow set cut to `->` and `=>` | {C11}: the `->1` and `=>1` fixtures are named for their head |
+| M11 | the arrow set cut to `->` and `=>` ⚑ *re-audit: the judge reads `s-arr` only at `lin` 0* | {C11}: the `->1` and `=>1` fixtures are named for their head |
 | M12 | parameter kinds left out of the head rule | {C12} |
-| M13 | the judge reads the fixture directory as one text split at its `end-module` forms, today's `bo-read` | {C13} |
+| M13 | the judge reads the fixture directory as one text split at its `end-module` forms, today's `bo-read` ⚑ *re-audit: for C13's row only, each listed file followed by the `(end-module "<key>")` the resolver writes; §8* | {C13} |
 | M14 | a symlink under the scratch `lib/crypto/` | {C14} |
 | M15 | the receive exit read without `Maybe` | {C15} |
 | M16 | the double-binding test dropped | {C16}: the inner `i` passes as the key's |
@@ -674,16 +674,299 @@ the child's path, `(kd i (d-ratchet rs-node))` and `(kd i (d-ratchet rs-next))`
   body applies its function argument to `(key-bytes k)` names a key, returns
   `R`, passes, and hands `Bytes` out when called at `R := Bytes` with the
   identity. It is an exit the census does not count. By reading; unprobed.
-  Owed a revisit of `docs/arcs/parts/crypto-primitives-K36.md:284` (b).
+  Owed a revisit of `docs/arcs/parts/crypto-primitives-K36.md:284` (b). ⚑ *Re-audit: closed by the feeding rule, row C17, mutant M21; the design's line is owed the same rule (§8).*
 - **An index at a later parameter.** `E246`'s `Otk` takes `KeyIx` as its
   third parameter (`docs/elements/specs/E246-one-time-key-key-material-SPEC.md:164`),
   so under `:263` it is no indexed type and no key, and a def from an `Otk`
   alone to `Bytes` names no key. `E246` reads the rule the same way (`:91`
   there). Owed a revisit with `E246` as trigger: either any parameter of kind
-  `KeyIx` indexes, or `Otk` joins the key set.
+  `KeyIx` indexes, or `Otk` joins the key set. ⚑ *Re-audit: closed by both, row C19, mutant M23; `E246` owes `Otk` in the key set (§8).*
 
 **Prior art.** `docs/arcs/parts/crypto-primitives-K77.md:553-578` is the
 tree's precedent for the listing. FD-67 and FD-70 pin the single-grammar rule
 the copied binder reading answers to. No query ran this run; the
 parser-differential `research` run `K76` carries
 (`docs/arcs/parts/crypto-primitives-K76.md:792-796`) is still owed.
+
+## 8. Bounded SPEC re-audit of §7, 2026-11-22
+
+**AUDITED**, no FLAG. Twelve FIXes. Bound: §7 and the ⚑ lines it appended,
+plus what in lines 1 to 480 §7 contradicts. Text-level, read at `8d993d97`;
+no probe ran. Every FIX below is marked ⚑ on the line it corrects.
+
+### The listing front end
+
+§7's front end listed `*.chiral` alone and held `prog/` to the module-key
+grammar. Measured today: 12 `prog/*.chiral` paths and 45 `prog/*.prog` paths
+miss that grammar (`prog/demo/_ref.chiral`,
+`prog/samples/e106_reject_drop_tail.chiral`), so C14 read red on the clean
+tree. The importable extensions are three (`bin/chirality-resolve.sh:65`,
+`MAP.md:28`), so a `lib/crypto/<p>.port` or `.manifest` module went unread,
+and a `.prog` root under `prog/` that imports `crypto/keyix` went unread.
+The front end, replacing the predicates of §7's bullet:
+
+- **Import roots.** `$L`, the `lib/` under test, and for a fixture row `$F`,
+  that row's directory. `files` counts the NUL entries of
+  `find "$L" "$F" -type f \( -name '*.chiral' -o -name '*.port' -o -name '*.manifest' \) -print0`;
+  `-type f` is the resolver's own test (`bin/chirality-resolve.sh:181`). Each
+  entry prints `module L <key> <ext>` or `module F <key> <ext>`, the key the
+  path below its root less the extension, held to `E407`'s grammar
+  (`docs/elements/specs/E407-output-budget-check-every-primitive-SPEC.md:244-246`).
+  Every `lib/` path meets it today (measured).
+- **Program roots.** `files` adds the NUL entries of
+  `find prog -type f \( -name '*.chiral' -o -name '*.prog' \) -print0`. Each
+  prints `root <path>`, the path below `prog/` with its extension, held to
+  segments of `a-z`, `0-9`, `_` and `-` led by a letter, digit or `_`,
+  joined by `/`, ending `.chiral` or `.prog`. All 280 of today's `prog/`
+  sources meet it (measured). A `.prog` is a root and never an import target
+  (`MAP.md:28-31`), so a program root holds no module key.
+- **Links.** `links` counts `find "$L" prog "$F" -type l -print0`.
+- **The judge** opens `<root>/<key><ext>` or `prog/<path>` only after C14
+  passes. With `links` 0 no component of a listed path is a link, and the
+  grammars admit no `..` and no leading `/`, so every opened path sits under
+  its root.
+
+Each attack, on paper:
+
+| attack | what the judge sees | row |
+|---|---|---|
+| a name holding a newline and a copy of a real entry's line | one NUL entry, two lines: the lines outnumber `files`, and the copied key repeats | C14 red (M18) |
+| a symlink to a file outside the tree | `links` at least 1, whatever its target | C14 red (M14) |
+| a symlink to a directory | `find` with no `-L` does not descend; `-type l` counts it | C14 red |
+| a space, a leading dash, an upper-case letter or a dot in a name; `a.chiral.chiral` | a key outside the grammar (`a.chiral` holds a dot) | C14 red |
+| `crypto/prim.port` beside `crypto/prim.chiral` | the key `crypto/prim` twice, the resolver's own collision refusal (`bin/chirality-resolve.sh:183-192`) | C14 red (M19) |
+| a fixture key equal to a `lib/` key | the key repeats across `L` and `F` | C14 red |
+| a `.port` module under `lib/crypto/` declaring a key reader | listed and read like any module | C6 red (M20) |
+| a FIFO named `x.chiral` | not `-type f`, unlisted; the resolver's `[ -f ]` does not resolve it either | none owed |
+
+**One listing reader.** The judge half of this rule (the counts, the
+grammar per root tag, no repeat, at least one entry) is one pure module,
+`lib/evidence/file-listing.chiral`, prefix `fl-`, importing only the
+preludes, so `E407`'s W1 and this census read a listing by one function. It
+lands in its own commit, size S, about 40 lines, before whichever of this
+SPEC's step 5 and `E407`'s Step 3 lands first, and the other imports it.
+Outside the compiler's closure; step 0's `(module evidence/` count holds it
+at 0. `E407` owes the line, and owes its own listing the two other import
+extensions under `$L/crypto` (returned below).
+
+C14 is green on the clean listing with at least one entry. Under a red C14
+the judge judges nothing else, as `E407`'s W1 does
+(`docs/elements/specs/E407-output-budget-check-every-primitive-SPEC.md:246`),
+and a row left unjudged stays outside the red set, so a listing mutant's
+red set is {C14}.
+
+### One reader of the parser's grammar
+
+The live code allows the census to read through the parser itself, and it
+does. `parse` is recognition only and takes no environment
+(`lib/surface/parse.chiral:11-14`, `:164-170`); `parse-binder` is built on
+`try-qbinder` (`:491-495`); `extract-2` (`:84`) and `parse-field-spec`
+(`:599`) split a data parameter and a field. The precedent is live:
+`tools/test/samples/e39/holds.prog:14-16` imports `surface/parse` and runs
+the front end in process for phase 58 (`tools/test/run-tests.sh:414`). The
+closure condition of `records/author-calls.md:545`, that a judge's closure
+hold no module defining what it judges, holds: `surface/parse` imports
+`module/loader` and `typing/diag` (`lib/surface/parse.chiral:43-46`) and
+nothing under `crypto/`, which step 0's count keeps at 0. The judge's build
+links the loader, as `holds.prog`'s does; its build time is unmeasured.
+
+What the census reads, each from a parser value:
+
+- a `def`, `declare` or `extern` type: `parse`'s `Surf`. `s-arr` carries
+  the binders as `sbind` records, the codomain, the row and `lin`
+  (`lib/surface/surface.chiral:37`, `:47`), so `->`, `=>`, `->1`, `=>1` and
+  a `=>`'s row are the parser's reading. A binder is an `sbind` whose name
+  is other than `"_"`. `s-refine`, `s-app`, `s-var` and `s-type` are read by
+  §7's head rule; any other constructor in a type, and any `p-err`, is
+  named;
+- a `data` parameter: `extract-2`, then `parse` on its kind; a field:
+  `parse-field-spec`, then `parse` on its type;
+- a `def` with no type of its own: the type of its name's `declare` in the
+  same file (`lib/crypto/prim.chiral:48-49`), and named where the file holds
+  none;
+- an import form: `(import "<key>")` or `(import "<key>" carry)` read off
+  `read-all-str`'s forms, the shape `E331`'s pre-scan refuses others by
+  (`docs/elements/specs/E331-import-scope-SPEC.md:62`). The loader accepts
+  any shape today (`lib/surface/parse.chiral:1408`), so every other shape is
+  named, and a disagreement with the loader reads red. When `E331`'s
+  pre-scan lands, the census calls it; `enforcement/N92` owns the resolver's
+  side.
+
+The census keeps its own closed sets (top-level heads, type heads), and
+each errs toward naming: a form it does not know is a visible red. C16
+stays: the elaborator admits a shadowed binder, and the census refuses one
+so that a spelling is one binder.
+
+### The result rule's two escapes
+
+**Through a function argument (§7's first hole).** In a def that names a
+key, a binder whose kind is `(type n)` is **fed** when, within a domain
+item, it is spelled under a head other than an arrow, or it is the final
+codomain (read through nested `s-arr` codomains) of an arrow-typed domain
+item one of whose binders is none of: quantity 0, a key, an indexed type,
+`Unit`, an unfed binder. Fed is the least set closed under that rule,
+iterated to a fixpoint over the signature's binders. A binder result passes
+only unfed; a fed one is named.
+
+| signature | reading |
+|---|---|
+| `(-> (0 R (type 0)) (0 i KeyIx) (=> (-> Bytes R) (Key i) R))` | `R` fed by `Bytes`: named |
+| the same with `(-> S R)` and `(-> Bytes S)` | `S` fed, so `R` fed: named |
+| `R` only inside `(Sink R)`, a data whose field is `(-> Bytes R)` | spelled under a head: named |
+| `with-root` (step 2, `:184`) | the callback's binders are quantity 0 and `(Node i)`: passes |
+| `E216`'s `ratchet` (`docs/arcs/parts/crypto-primitives-K35.md:487-491`) | `S` by `work`, binders quantity 0 and `(Node j)`; `R` by `go`, binders quantity 0, `(Ratchet k)` and unfed `S`: passes |
+
+`Wire` is outside the clean set, since `bytes-wire` makes a `Wire` of any
+bytes (step 1, `:161-163`). An opener written in continuation form is
+named, and an opener is written direct.
+
+**Through `Wire`.** The result rule passed `Wire` for any def naming a key,
+so `(-> (0 i KeyIx) (=> (Key i) Wire))` returned a key's bytes as a wire
+record and was no send exit, which takes an indexed output (`:274`). A
+`Wire` result now passes only where the domain's one run-time item is an
+indexed output and holds no key; that def is the send exit and is counted.
+`E244`'s `duplex-out-wire`
+(`docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:720-721`)
+and the fixture's send exit pass.
+
+Neither escape was probed. Both rows read signatures, and a signature the
+census names need not load.
+
+### The index at any parameter (§7's second hole)
+
+An indexed type is a `data` with exactly one parameter of kind `KeyIx`, at
+any position, and its index is the argument there; a `data` with two such
+parameters is named. Every indexed type in the tree's SPECs has one: `Key`
+and `FCt` (step 1, step 3), `Node` and `Ratchet` (`E216`), `DuplexOut`
+(`docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:709`),
+and `Otk`, `(data Otk ((s Src) (n I64) (i KeyIx)) (otk (1 kb Kb)))`
+(`docs/elements/specs/E246-one-time-key-key-material-SPEC.md:164`). The
+opener's same-term test reads that one index (`:313`).
+
+`Otk` holds key bytes, so it joins the key set beside `Key`, `Node` and
+`Ratchet`, written into the judge by `E246` step 1 in the commit that
+declares it, as `E216` step 4 writes `Ratchet`. Until that line lands `Otk`
+reads as an indexed output, `crypto/otk` owes two exits it does not hold,
+and C6 names it, so the omission is red. With `Otk` a key, a def from an
+`Otk` alone to `Bytes` is a key to `Bytes` and is named. `E217`'s
+`NameVerdict` has no `KeyIx` parameter and stays unindexed
+(`docs/elements/specs/E217-mark-values-name-at-ruled-SPEC.md:119`).
+
+### The reach through `carry`
+
+§7 (`:515`) read "a module that names `KeyIx`, `Key` or `Node` imports
+`crypto/keyix` once `E331` scopes names by import". Under `E331` a module's
+exports include those of each import it marks `carry`
+(`docs/elements/specs/E331-import-scope-SPEC.md:20-22`), so `app/user`
+importing `app/relay`, which imports `crypto/keyix` with `carry`, names
+`Key` and `key-bytes` with no import of `keyix`, and went unread. The reach
+is now a closure the judge computes from every listed file's import forms:
+the set starts at `crypto/keyix` and gains each module that imports a member
+with `carry`; a file is read when any of its import forms names a member.
+
+### The limits, each with its owner
+
+| what the census does not read | why this census cannot close it | owner |
+|---|---|---|
+| a root outside `prog/`: a gate fixture under `tools/test/samples/` (`e219-roots/`, `e220_shamir_fixture.chiral`, the `e221_` fixtures import `crypto/` today), or any file handed to `bin/chirality run`. A module resolves only under a rootspec root, which the census lists as `$L`, and a root is appended from any path (`bin/chirality-resolve.sh:262-300`) | a root's path is an argument, so no listing of the tree bounds it | `crypto-primitives/K80` (`docs/arcs/crypto-primitives-arc.md:1468`), a census of primitive outputs outside `lib/crypto/` keyed through this index; a gate fixture is its own phase's |
+| two names told apart only by binding, before `E331` | blob order scopes names (PRB-112) | `enforcement/N53` (`E331`), step 5's wait at `:300-303` |
+| the linked program | the census reads text per file; a body is outside a census of signatures (`:382-383`) | the run-time tag (§5) and the first row of this table for roots |
+| a swallowed form's absence from the load | no hole: the swallow's opening file reads `unread` and is named, so the census never reads fewer forms than the loader installs | the defect is PRB-235's: `crypto-primitives/K76`, `records/author-calls.md:830` |
+
+None of the four is a hole this census closes by a wider listing: the first
+is bounded by no tree path, and the other three are closed elsewhere or red.
+
+### `refine` (§7 item 5)
+
+Held. `parse-refine` gives `s-refine` with its base and its atoms
+(`lib/surface/parse.chiral:389-395`), each atom an operator and an operand
+term (`:397` onward). The base is classified by the head rule, so
+`(refine KA (>= 0))` names `KA`, which is what C6 and C9 exist to refuse; an
+operand is a term the predicate compares with the value and is scanned for
+key spellings only. `lib/crypto/keccak-p.chiral:31` and `:60` pass. A
+`refine` result is outside the result rule's set and is named.
+
+### Rows and mutants added
+
+| row | fixture | verdict | step |
+|---|---|---|---|
+| C17 | the three fed signatures of the table above; twin C17+ of `ratchet`'s form | each named; C17+ passes and prints nothing named | 6 |
+| C18 | `(-> (0 i KeyIx) (=> (Key i) Wire))`, and a def from `(Key i)` and `(FCt i u)` to `Wire` | both named | 6 |
+| C19 | `(data KO ((n I64) (i KeyIx)) (ko (kb Bytes)))` in a module with no exits, and a def from `(KO n i)` alone to `Bytes` | the module named for its missing exits, the def named | 5 |
+| C20 | `app/relay` importing `crypto/keyix` with `carry`; `app/user` importing `app/relay` alone, stating the empty line, with a def from `(Key i)` alone to `Bytes` | `app/user` read, its def named | 5 |
+
+| mutant | the edit | red set |
+|---|---|---|
+| M18 | in the scratch `lib/crypto/`, a file named `prim`, a newline, and a copy of `crypto/prim`'s listing line | {C14} |
+| M19 | `crypto/prim.port` beside `crypto/prim.chiral` in the scratch lib | {C14} |
+| M20 | `crypto/stub.port` in the scratch lib, holding `(extern stub-leak (-> (0 i KeyIx) (=> (Key i) Bytes)))` | {C6}: a non-carrier outside the pin, its extern named |
+| M21 | the feeding test dropped | {C17} |
+| M22 | `Wire` admitted as a result beside a key | {C18} |
+| M23 | the indexed type read at the first parameter only | {C19} |
+| M24 | the reach cut to direct importers of `crypto/keyix` | {C20} |
+
+M13 is restated for C13's row alone: the front end hands that row one text,
+each listed file followed by the `(end-module "<key>")` the resolver writes
+(`lib/typing/kernel.chiral:205-208`), and the judge splits it as `bo-split`
+did. Applied to every row it would red each fixture row; for C13 alone
+`crypto/forge`'s marker is consumed and `crypto/sw-a` has no extent, so
+{C13} holds.
+
+### Gate soundness
+
+- Every mutant M11 to M24 names the row it reddens (§7's table, M11 and M13
+  restated, and the table above).
+- No row passes on reading nothing. C14 needs at least one entry; C6 expects
+  `keyix`, `keyguar`, `keccak-p`, `prim` and `domain` printed and the pin
+  whole; each fixture row's verdict names a file or a def it read, and C1,
+  C15 and C17+ print what passed.
+- Red sets on today's tree: M11 reaches C11 alone (`lib/crypto/` holds no
+  `->1` or `=>1`, grep); M16 reaches C16 alone (`lib/crypto/` binds one name
+  in one signature, `lib/crypto/shamir-refresh.chiral:184`); M17's {C6}
+  rests on `lib/crypto/keccak-p.chiral:31` and `:60`. M15 also reds C6 once
+  `crypto/keyak` lands with `wire-duplex-out`; the commit that lands second
+  pins M15's set as {C6, C15}.
+
+### Charter
+
+- **Citation truth.** §7's lines into `lib/surface/parse.chiral` (`:49-80`,
+  `:183-186`, `:389-395`, `:423-427`, `:580-595`),
+  `lib/surface/sexp.chiral:272`, `lib/typing/kernel.chiral:207`,
+  `MAP.md:54-64`, the `E407` spans, `E244`'s `:722-723`, PRB-225, PRB-235,
+  PRB-236, FD-67 and FD-70 hold.
+- **Code-forces honesty.** FIX: `:515`'s claim was false under `carry`. FIX:
+  §7's listing read red on today's `prog/` and missed two import extensions
+  and `.prog` roots.
+- **Plan sizing.** The shared listing module is its own S commit. Step 5
+  grows by the reach closure and C19, C20; step 6 by C17, C18. Both stay one
+  commit each, outside the compiler's closure.
+- **Gate soundness.** FIX: C14's "at least one" and its scope under red;
+  M13 made to reach C13 alone; M18 to M24 added. §4 reads twenty-four
+  mutants.
+- **Residue.** Every `E#` named is minted (`E39`, `E216`, `E217`, `E244`,
+  `E246`, `E331`, `E407`).
+
+### Owed outside this SPEC
+
+- `docs/elements/specs/E407-output-budget-check-every-primitive-SPEC.md:239-246`
+  and `:267-283`: W1's listing half read through
+  `lib/evidence/file-listing.chiral`, and the listing of `$L/crypto` taking
+  `.port` and `.manifest` beside `.chiral`, or a `crypto/<p>.port` module
+  has no row owed under W4.
+- `docs/elements/specs/E246-one-time-key-key-material-SPEC.md:91`: `Otk`
+  joins the key set in step 1's commit (`:164-170`); `:92` still names
+  `blob-owner` as the instrument.
+- `docs/arcs/parts/crypto-primitives-K36.md:284`: (b) gains the feeding rule
+  and `Wire` beside a key; the indexed type reads its one `KeyIx` parameter
+  at any position.
+- `docs/elements/specs/E217-mark-values-name-at-ruled-SPEC.md:119`: quotes
+  the first-parameter rule; its conclusion holds.
+- `records/crypto-primitives.md`: a row for this re-audit after CP-99.
+
+**Prior art.** `E407`'s listing audit
+(`docs/elements/specs/E407-output-budget-check-every-primitive-SPEC.md:495-504`)
+is the tree's precedent for the front end, and
+`tools/test/samples/e39/holds.prog` for a gate reading through the parser.
+FD-67 and FD-70 pin the single-grammar rule the census now meets by calling
+the parser. No outside query ran; the parser-differential research `K76`
+carries stays owed.
