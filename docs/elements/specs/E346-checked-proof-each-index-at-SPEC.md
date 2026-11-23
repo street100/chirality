@@ -3,8 +3,8 @@ element: E346
 slug: checked-proof-each-index-at
 title: **A checked proof of each index at chirality lower**
 design: arcs/parts/lowering-and-emit-LE64.md
-status: audited
-updated: 2026-11-19
+status: draft
+updated: 2026-11-22
 ---
 
 # E346 SPEC: **A checked proof of each index at chirality lower**
@@ -26,7 +26,7 @@ file differs from `1058da75`. Re-read by the SPEC audit at `f9719f04`: `git stat
 lib/` is empty, the other sessions' edits named above landed with `E338` (`bd99aa28`), and
 `git diff 1058da75 f9719f04 -- lib/` touches only `sys.chiral` (six functions added, no byte
 access among them), `crossing-wraps.chiral`, `target-linux.manifest` and
-`lib/ports/sock.port`, none at a line this file cites.
+`lib/ports/sock.port`, none at a line this file cites. Q15, F4, F11, their gate rows and the order lines were re-read at HEAD `0cd6e301` against `E410`'s audited SPEC and `E411`'s (revisit LE-50, `records/lowering-and-emit.md`), so the SPEC stands at `draft` for a bounded re-audit of those parts; every changed line keeps its number.
 
 ## 1. Deliverable
 
@@ -71,7 +71,7 @@ access among them), `crossing-wraps.chiral`, `target-linux.manifest` and
 | every site building or matching the twelve forms | the ledger row's list (`ssa`, `ir`, `erased-nf`, `reify`, `erase`, the x64 arms) | the kernel refuses a non-exhaustive case and an arity mismatch, so each site fails to compile until edited. Typed: `check.chiral:262-274`; `eval.chiral:189`, `:196`, `:212`, `:221`; `erase.chiral:322-326`, `:448-452`; `upper/lower.chiral:237-240`, `:251-253`; `upper/optimize.chiral:107-111`, `:157-161`, `:180`, `:215-219`. Erased: `erase.chiral:274`; `reify.chiral:34-35`, `:37-38`; `ir.chiral:71-72`, `:74-75`; `mach/emit-core.chiral:57-63`, `:124-136`, `:177-183`; 70 lines of `bytes.chiral`, 48 of `sys.chiral`, `sys-linkage.chiral:47`, `:61`. Fixtures: `prog/zero-subject.chiral:17`, `:26`, `:51`, `:58`, `:86`, `:88`, `:90`, `:92` (Phase 56); `prog/e259-region-buffer.prog:71-74` (Phase 61); `tools/test/samples/e273/nb-i64s-today.chiral:30`, `:53`, `:65` (Phase 71); `tools/test/samples/e314/e314_eval.prog:16` (Phase 116) | constrains: `optimize.chiral`, `emit-core.chiral`, the fixtures and `ir.chiral`'s `ti-callee` are outside the ledger row's list; each gains the field in step 1 |
 | `erase.chiral:272-279` | question 3 (`:376`): a typed `i-prim "bget"` erases to an open `n-bget` that B3 counts as an open `i-bget`, and a typed `i-prim "blen"` is a tie source under F2 (`:424`) | a typed `i-prim` whose op is `"bget"` erases to an inline `n-bget` ahead of the `prim2lib-table` row `("bget" "nb-bget")` (`:181`), a width-1 read the access rule never sees; `"blen"` and `"str-len"` erase to `n-blen` (`:276-279`), a length read; every other row is a call | agrees: the `n-bget` written there is `bx-open` (step 1) and step 5's B3 counts an `i-prim "bget"` as an open `i-bget` (row B4); F2 ties a `"blen"` prim over a `tt-bytes` or carrier source (row P11b), and `"str-len"`, over a `tt-str` source A1 never admits, ties nothing |
 | `mach/emit-core.chiral:177-183`; `x64/mach.chiral:710-724` | "the encoder reads it" (`:399-401`) | the `Mach` fields `bgt`, `bpt`, `sgt`, `spt` take no mark; until `N19` both marks emit today's access | constrains: `emit-core`'s arms bind the field and drop it; the `Mach` record and `x-bgt`/`x-bpt` stay unchanged; threading `Bx` into the `Mach` is `N19`'s, so `E319`'s appended `jmp` field meets no collision here |
-| `ssa.chiral:22-23`; `typing/refine.chiral:8`, `:13-18` | `ssa.chiral` imports `typing/refine` (`:404-405`) | `refine.chiral` imports the prelude alone and is already in the compiler closure through `lib/surface/syntax.chiral:9`; none of its 45 names is defined in any of the 31 modules and programs that import the typed SSA, the checker, the evaluator, erasure, the lowering or the compile drivers (grep, 2026-11-18) | agrees |
+| `ssa.chiral:22-23`; `typing/refine.chiral:8`, `:13-18` | `ssa.chiral` imports `typing/refine` (`:404-405`) | `refine.chiral` imports the prelude alone and is already in the compiler closure through `lib/surface/syntax.chiral:9`; none of its 45 names is defined in any of the 31 modules and programs that import the typed SSA, the checker, the evaluator, erasure, the lowering or the compile drivers (grep, 2026-11-18). `E411`'s step 2 adds 21 names (`Rng`, `rng`, `rlo`, `rhi`, `ar-min` to `ar-tight`), none defined under `lib/` or `prog/` at `0cd6e301`, and retires `bt-lit`, `bt-nn` (`:175-185`) and `bt-ceil-c` (`:203`), its census of their callers the kernel's walk and Phase 72 alone (`E411 SPEC` §2), with F4 unbuilt; its walk reads an operand's ceiling by `ar-cl` of `ar-of-c` and an answer by `ar-bt` (`bt-op` in the `kernel.chiral` of `records/probes/session-5ac3cc62-e411-spec.tar.xz`); `ar-cl` of `ar-of-c` answers as `bt-nn` but at an empty interval, which it reads as the word, and `ar-c` of `ar-bt (some h)` is `bt-ceil-c h` | agrees, and constrains: this element adds only `tck-` names; F4 reads each operand by `ar-cl` of its `ar-of-c` and installs `ar-c` of `ar-bt` of the answer, a `none` answer installing no fact, and F11 reads `E411`'s tests (the `:174` row below), so commit 2a builds on `E411`'s step 2. ⚑ *2026-11-22: read F4 over `bt-nn` and `bt-ceil-c` as built (LE-50)* |
 | `check.chiral:68-77` `tal-ty=?` | `tal-ty=?` unchanged; `tal-sub?` beside it (`:405-412`) | `tal-ty=?` cases on its left side over all five constructors with no `_` arm, so `tt-rng` and `tt-len` refuse the module until it gains two arms; its `tt-word` left arm answers true for any right side | constrains: the two new arms answer false against everything; `tal-sub?` decides every pair holding a refined type before it delegates, so the `tt-word` arm never meets one (design `:407-408`); a refined type nested inside a `tt-data` argument would reach `targs=?` (`:90-95`) and that arm, so the signature check refuses it (row S4) |
 | `check.chiral:149-156` `ck-args`; `:169-185` `ck-app`, `ck-src`, `ck-void`; `:310-314` `t-ret` | `ck-args` reads `tal-sub?` against the register's facts at a call, a return and a jump (`:410-412`) | `ck-args` takes the register file alone and is read by every prim, call, constructor, byte arm and return; `ck-app` compares the signature's results to the annotation by `tys=?` (`:175`), which under `tal-ty=?` refuses a `tt-rng` result at every annotation | constrains: `ck-args` takes the walk state and reads `tal-sub?` seat by seat: at a `tt-rng` or `tt-len` seat it reads the register's facts and ties, and at every other seat its file type, so a register with a fact passes every `tt-i64` seat and a constant F1 gave `[k, k]` still meets a `tt-word` seat as today. Reading the fact at every seat would send each constant through `tal-sub?`'s refusal of a refined type at `tt-word` (design `:407-408`) at every generic field and parameter, moving `ck-fn`'s verdicts over lowered code (Phase 61's `prog/e259-region-buffer.prog:135`, `prog/optimizer-census.prog:78`); row P11c and its mutant convict that; `ck-app` meets each signature result to its annotation by `tal-sub?` and records the signature's `Constraint` as the destination's fact (F7) |
 | `check.chiral:191` `const-fits?`; `erase.chiral:298-303` | no arm named | `const-fits?` carries `_ false`; `erase-instr`'s `i-const` case is exhaustive over `TalTy` | constrains: `const-fits?` keeps refusing a constant at `tt-rng` or `tt-len`; `erase-instr` gains two arms erasing such a constant to `n-const`, unreachable from checked code |
@@ -82,8 +82,8 @@ access among them), `crossing-wraps.chiral`, `target-linux.manifest` and
 | `check.chiral:281-291`, `:346-349`; `prog/optimizer-census.prog:78` | the walk carries facts, ties and comparison records | the walk answers `TckR`, a register file alone; the census reads `(tck-ok env)` | constrains: the walk threads a new internal state, `tck-`-prefixed (PRB-44, `check.chiral:20-35`); `ck-fn` and `ck-prog` keep `TckR`; a second entry `tck-fn-acc` answers the per-access summary step 5's B3 and step 6's census read, built in step 5, since its verdict field is A1 to A3's (step 3) and nothing before step 5 reads it. If `E319` lands first it has already made this state for the register file and `L` (`docs/elements/specs/E319-checked-continuation-primitive-lower-level-SPEC.md` §2, the `check.chiral:47` row); step 2 extends that record |
 | F4's operand order | not stated | `i-prim d op a b` may name `d` among its sources | constrains: each rule computes from the operands' current facts, then runs F8 on `d`, then installs; a kill first loses a precise fact, and row P10 convicts that order |
 | A3's product, `(hi + 1) * w <= L` | `hi` at most 2^59 or refused (question 8) | `I64` arithmetic wraps; at `w = 8` a ceiling of 2^61 wraps the product to 8 | agrees: the cap is the guard, computed before the product; row X6 runs the wrapping case |
-| `erase.chiral:136-140` `op-parse`; `x64/mach.chiral:366-372` | F11 (`:433`) reads `+`, `-` and `*`, each emitted wrapping | a typed `i-prim` names its op by string (`ssa.chiral:29`); `op-parse` maps exactly `"+"`, `"-"` and `"*"` to `op-add`, `op-sub` and `op-mul`, emitted as `x-add`, `x-sub` and `x-imul`, each modulo 2^64 | agrees: F11 keys on the same three strings and gives `d` a fact only where its test proves the machine result unwrapped; F4's operand order holds for it, so `i := i + 1` reads `i`'s facts before F8 drops them; rows P12 to P16, P20, P21, R21 to R26, R28 to R31 |
-| the overflow test's limits: `typing/refine.chiral:174`; `typing/totality.chiral:63-64`; `x64/mach.chiral:166-172` | each end tested before it is computed, a product's "by division" (`:433`) | `bt-top` is 2^63 - 1 and enters `check.chiral`'s closure with `typing/refine`; the one name holding -2^63, `I64-MIN`, is `totality.chiral`'s, which no `tal/` module imports; chirality's `/` and `%` are Euclidean (`0 <= r < |b|`), so for a divisor `k > 0` the quotient is the floor | constrains: `tck-i64-min` is `(- (- 0 bt-top) 1)`, `I64-MIN`'s spelling; a sum `x + y` tests `x > bt-top - y` for `y > 0` and `x < tck-i64-min - y` for `y < 0`; a difference `x - y` tests `x < tck-i64-min + y` for `y > 0` and `x > bt-top + y` for `y < 0`; a product by `k > 0` tests the ceiling's end by `x > bt-top / k`, exact under a floor quotient, and the floor's end by `x < q + 1` where `q` is `tck-i64-min / k` and `(% tck-i64-min k)` is non-zero, `x < q` where it is zero: the floor quotient alone admits `x = q` with `q * k` below -2^63 whenever `k` does not divide 2^63. Since `k >= 0` keeps the interval's order, those two tests cover both ends. A product by `k = 0` is `[0, 0]` and divides by nothing, since a zero divisor traps (`x64/mach.chiral:188`, `ud2`). Probed 2026-11-19 on `bin/chirality-bin` at `cf7c20b9`, each divisor a run-time value: `-2^63 / 3` is -3074457345618258603 with `%` 1, `-2^63 / 4` is -2305843009213693952 with `%` 0, `bt-top / 4` is 2305843009213693951, `(-2^63 / 3) * 3` wraps to `bt-top`, a constant divisor folds to the same floor, the literal `-3074457345618258603` reads as that quotient and `i64->str` prints -2^63 exactly (E273); `bt-top / 0` dies on SIGILL. Rows R30 at `k = 3` and P21 at `k = 0`, each with its mutant |
+| `erase.chiral:136-140` `op-parse`; `x64/mach.chiral:366-372` | F11 (`:433`) reads `+`, `-` and `*`, each emitted wrapping | a typed `i-prim` names its op by string (`ssa.chiral:29`); `op-parse` maps exactly `"+"`, `"-"` and `"*"` to `op-add`, `op-sub` and `op-mul`, emitted as `x-add`, `x-sub` and `x-imul`, each modulo 2^64 | agrees: F11 keys on the same three strings and gives `d` a fact only where its test proves the machine result unwrapped; F4's operand order holds for it, so `i := i + 1` reads `i`'s facts before F8 drops them; rows P12 to P16, P20, P21, R21 to R26, R28 to R32 |
+| the overflow test's limits: `typing/refine.chiral:174`; `typing/totality.chiral:63-64`; `x64/mach.chiral:166-172` | each end tested before it is computed, a product's "by division" (`:433`) | `bt-top` is 2^63 - 1 and enters `check.chiral`'s closure with `typing/refine`; the one name holding -2^63, `I64-MIN`, is `totality.chiral`'s, which no `tal/` module imports; chirality's `/` and `%` are Euclidean (`0 <= r < |b|`), so for a divisor `k > 0` the quotient is the floor | constrains: F11 reads the limit and the three tests from `E411`'s `typing/refine`, already in `check.chiral`'s closure (`E411 SPEC` §2, the `E346` row, and §5): `ar-min`, `(- (- 0 bt-top) 1)`, `I64-MIN`'s spelling; `ar-add-ok` and `ar-sub-ok`, exactly the sum and difference tests below; and `ar-mul-ok`, `|a| <= bt-top / |b|`, a zero factor passing before any quotient and `ar-min` as a factor refused. `ar-mul-ok` refuses a product equal to -2^63, which the floor-quotient test below admitted, so F11 loses its fact at such a product and at `ar-min` times 1; neither carries the floor `lo >= 0` that A2 and A3 read, and a lost fact refuses and never proves. Probed 2026-11-22 on shredtower through `tools/contain/remote.sh -c 0cd6e301` (promoted `5682ca7b0891c5de`, exit 0, peak 19 MB): `E411`'s six functions, copied from its SPEC archive, answer the operands of rows P12 to P16, P20, P21, R21, R24, R26, R28 to R32 and X10 as §4 reads them, each mutant §4 names on them answers as its row needs, and both losses hold (`records/probes/session-5ac3cc62-e346-rv.tar.xz`). ⚑ *2026-11-22: F11 spelled `tck-i64-min` and its own tests, as follows; `E411` holds them once in `refine.chiral` (LE-50).* What F11 spelled: a sum `x + y` tests `x > bt-top - y` for `y > 0` and `x < tck-i64-min - y` for `y < 0`; a difference `x - y` tests `x < tck-i64-min + y` for `y > 0` and `x > bt-top + y` for `y < 0`; a product by `k > 0` tests the ceiling's end by `x > bt-top / k`, exact under a floor quotient, and the floor's end by `x < q + 1` where `q` is `tck-i64-min / k` and `(% tck-i64-min k)` is non-zero, `x < q` where it is zero: the floor quotient alone admits `x = q` with `q * k` below -2^63 whenever `k` does not divide 2^63. Since `k >= 0` keeps the interval's order, those two tests cover both ends. A product by `k = 0` is `[0, 0]` and divides by nothing, since a zero divisor traps (`x64/mach.chiral:188`, `ud2`). Probed 2026-11-19 on `bin/chirality-bin` at `cf7c20b9`, each divisor a run-time value: `-2^63 / 3` is -3074457345618258603 with `%` 1, `-2^63 / 4` is -2305843009213693952 with `%` 0, `bt-top / 4` is 2305843009213693951, `(-2^63 / 3) * 3` wraps to `bt-top`, a constant divisor folds to the same floor, the literal `-3074457345618258603` reads as that quotient and `i64->str` prints -2^63 exactly (E273); `bt-top / 0` dies on SIGILL. Rows R30 at `k = 3` and P21 at `k = 0`, each with its mutant |
 | `typing/refine.chiral:85-88`, `:102` `sym-subset` | the weakening (`:436-441`) | `entails` meets the target's symbolic facts by syntactic membership in the source's (`fact-eq` compares the tag and the key), so a held `(s-lt, n)` never meets a declared `(s-le, n)` | agrees: installing `(s-le, r)` beside each `(s-lt, r)` and `(s-ge, r)` beside each `(s-gt, r)` at F5, F6, F9 and F11 meets it with `refine.chiral` unchanged; rows P17, P17b, R2 and the step-4 entry row |
 | `x64/mach.chiral:638`, `:710-716`, `:735-736`; `eval.chiral:189-194`, `:211-219` | F12 (`:434`): a loaded byte is `[0, 255]`, an `sw16` slot `[0, 65535]` | `x-bgt` loads by `x-movzx-byte`; `x-sgt` loads an `sw16` slot by `x-sload-half`, a `movzx` of one half-word (bytes 72 15 183), and an `sw64` slot by `x-sload-word`, a full `mov`; the evaluator's `i-bget` reads `(bget bytes ix)` and its `i-sget` `le-read` over `slot-bytes w`; `i-sget`'s `ty` field (`ssa.chiral:36`) is the destination's file type, which `ck-src` installs (`check.chiral:269-271`) | agrees: F12 installs its fact beside the file type, and holds of an open access, which loads the same way; `sw64` takes none; rows P18, P18b, P19, R27, R27b |
 | `lib/lowering/compile-emit.chiral:438-457`, `:479-480` | E1 at emit, over functions not admitted through B5 (`:470-471`) | `emit-elf-m` is the one shipping emit; `emit-elf` forwards to it; the judges sit in sequence ending at `arity-offender` (`:454`, from `lib/lowering/tal/ret-arity.chiral:120`) | constrains: E1 is `bx-offender`, a new module `lib/lowering/tal/bx-judge.chiral` called after `arity-offender`; before `LE56` no block is admitted, so E1 refuses every proved mark in the image; step 5 hands it B5's admitted labels |
@@ -96,8 +96,8 @@ access among them), `crossing-wraps.chiral`, `target-linux.manifest` and
   `tal-ty=?`'s two arms; `ck-args` and `ck-app` on `tal-sub?`; `erase-instr`'s two arms;
   `i-blen`'s widened source and the `"blen"` prim's tie; F8 at branch binds; F5 on `Bool`;
   `ck-args` reading a fact only at a refined seat; `tck-fn-acc` in step 5;
-  the walk state shared with `E319`; compute before kill; F11's test by comparison, its
-  product's floor quotient corrected and `k = 0` taken without a quotient; the weakening; F12 beside the file type; E1 in
+  the walk state shared with `E319`; compute before kill; F4 and F11 on `E411`'s rules
+  in `typing/refine`, F11's `k = 0` passing `ar-mul-ok` before any quotient; the weakening; F12 beside the file type; E1 in
   `bx-judge.chiral`; scratch-tree mutants; Phase 58 re-pins per step.
 - **Refusals:** none. Every target admits Shape A and L2.
 - **Prior art for the build's forks.** [[records/findings]] FD-214 (committed at
@@ -118,8 +118,8 @@ access among them), `crossing-wraps.chiral`, `target-linux.manifest` and
   `LXBPFVERC:13610 "if (smin_val < 0 || dst_reg->smin_value < 0) {"`; F11 admits a
   negative operand times a constant `k >= 0`, which keeps the interval's order, and
   refuses a negative constant. eBPF tests by the compiler's overflow builtin; chirality
-  has none, so the test is comparisons against the limits and one Euclidean quotient
-  (§2). Queries run this stage: `records/findings.md` for "bound
+  has none, so the test is comparisons against the limits and one Euclidean quotient, `E411`'s `ar-add-ok`, `ar-sub-ok` and `ar-mul-ok` (§2). *One arithmetic rule read by every pass that needs it* is Go's: the prove pass that removes bounds checks (FD-234) answers each arithmetic op by one `limit` method,
+  `GOPROVE:1756 "return ft.newLimit(v, a.add(b, uint(v.Type.Size())*8))"`, with `.sub` and `.mul` at `:1760` and `:1770`, and builds negation from that same `add` (`:1766`) rather than restating it; FD-255 pins it beside eBPF for `E411`'s widening, which F11 now reads. Queries run this stage: `records/findings.md` for "bound
   check elim", "array bound", "range analysis", "value range" and "abstract
   interpretation", which found FD-214 and the Spectre row at `:3224`; the pins
   `LXBPFVERC` and `LXBPFVERH` for the kill and the cap, and `LXBPFVERC` for
@@ -136,18 +136,18 @@ step moves emission (both marks emit today's access until `N19`), so each conver
 `C1 == C2`; a step that does not is stopped and reported. One lib-touching build in flight
 at a time; a step built on an older base is re-run on HEAD before it lands. Every compile
 runs under `tools/contain/contain.sh`. The trusted growth the design counts, about 665
-lines (`:583-595`), lands as step 2's 465, step 3's 130, step 4's 30 and step 5's B3 arm
-of 40, `check.chiral` growing from 370 lines to about 955.
+lines (`:583-595`), less about 25 of F11's limit and tests that `E411` holds in `refine.chiral`, lands as step 2's 440, step 3's 130, step 4's 30 and step 5's B3 arm
+of 40, `check.chiral` growing from 370 lines to about 930. ⚑ *2026-11-22: read 665, step 2's 465 and about 955, F11's tests in `check.chiral` (LE-50).*
 
 ### Step 0: preconditions (no commit)
 
 - **Dependencies, each with its lane:**
   - **`E330`** (lowering-and-emit, SPEC `audited`, unbuilt): lands first (design question
-    12, `:385`). Every path and stem in §2 and §3 is re-read under `lib/lowering/lower/`
-    and `Lower` once it has.
-  - **`LE56`** (lowering-and-emit, designed, its DESIGN audit blocked on
-    `records/author-calls.md:788`, unminted): **steps 5 and 6 wait on its element.** Step
-    5's B3 arm narrows a rule `LE56` builds, its Q15 refusal sits in `LE56`'s connector J,
+    12, `:385`). Every path and stem in §2 and §3 is re-read under `lib/lowering/lower/` and `Lower` once it has.
+  - **`E411`** (checker-core, SPEC `audited`, unbuilt): **commits 2a and 2b wait on its step 2.** F4 reads `ar-cl`, `ar-of-c`, `ar-bt` and `ar-c`, F11 `ar-of-c`, `ar-add`, `ar-sub`, `ar-mul`, `ar-word` and `ar-min`, all from `typing/refine`, where `E411`'s step 2 puts them and retires the `bt-nn` and `bt-ceil-c` F4 read (§2).
+    Step 1 reads no `refine.chiral` name and lands in either order with it; `E411` waits on nothing here (`E411 SPEC` §3, Order).
+  - **`LE56`**, minted as `E410` (lowering-and-emit, SPEC `audited` 2026-11-22, unbuilt): **step 5 waits on `E410`'s step 5, and step 6 on step 5** (`E410 SPEC` §3, the order paragraph). `E410`'s steps 2b and 4 wait on this element's steps 1 and 2, since B4 and B11 read the walk's facts, and its J result arm (its step 3) and step 4a, which declares `nb-unpack32`'s closed `tt-rng [0, 4294967295]` result, wait on Q15 as step 5 narrows it (LE-50) and on `LE56`'s J revisit; step 3 here is read by none of its steps. ⚑ *2026-11-22: read "`LE56` (designed, its DESIGN audit blocked on `records/author-calls.md:788`, unminted): steps 5 and 6 wait on its element" (LE-50).*
+    Step 5's B3 arm narrows a rule `LE56` builds, its Q15 refusal sits in `LE56`'s connector J,
     and E1's admitted set is B5's; step 6 marks a library `LE56` makes typed. **Steps 1 to
     4 land on today's tree without it,** design question 12 (`:385`): step 1 adds
     `(bx-open)` to the 120 erased hand accesses and proves nothing; steps 2 to 4 check
@@ -172,9 +172,9 @@ of 40, `check.chiral` growing from 370 lines to about 955.
   under `tt-sec` to `tal-ty=?`, so a refined type under a secret label meets nothing and a
   secret index stays open (design §5b's limit). `enforcement/N17` (open) adds a result
   type to `i-bget`; whichever of it and step 1 lands second edits the same patterns.
-- **Order inside the element.** After `E330`: step 1, step 2's commits 2a and 2b, step 3,
-  all on today's tree; step 4 after `E319`, or folded into step 2 where `E319` landed
-  first; steps 5 and 6 after `LE56`'s element. F11, the weakening and F12 are commit 2b's,
+- **Order inside the element.** After `E330`: step 1; step 2's commits 2a and 2b, after
+  `E411`'s step 2 as well; step 3; all on today's tree; step 4 after `E319`, or folded into
+  step 2 where `E319` landed first; step 5 after `E410`'s step 5, and step 6 after step 5. F11, the weakening and F12 are commit 2b's,
   so step 3's loop and loaded-byte rows land with the access rule and wait on nothing
   outside this element.
 - **Phase 58.** Measure which `corpus.tsv` rows' blobs hold a file of each step.
@@ -217,8 +217,8 @@ Two commits, 2a then 2b, each under the build rule.
     `ck-branches`. F1 (`:423`) at a `tt-i64` constant; F2 (`:424`) at `i-blen` and at a
     typed `i-prim "blen"`, `i-blen`'s source widened to `tt-bytes` or a carrier by
     `ck-carrier-in?`, a `tt-word` source making no tie; F3 (`:425`); F4 (`:426`) calling
-    `bt-nn`, `bt-band`, `bt-bor` (for `bor` and `bxor`), `bt-shr` and `bt-ceil-c` as
-    built, the shift amount only from a `[s, s]` fact; F5 (`:427`) on `Bool` scrutinees;
+    `bt-band`, `bt-bor` (for `bor` and `bxor`) and `bt-shr` as built, each operand read by `ar-cl` of its `ar-of-c` and the answer installed as `ar-c` of `ar-bt`, `E411`'s reading in its own walk, a `none` answer installing no fact (§2; ⚑ *2026-11-22: read `bt-nn` and `bt-ceil-c`, which `E411` retires, LE-50*),
+    the shift amount only from a `[s, s]` fact; F5 (`:427`) on `Bool` scrutinees;
     F6 (`:428`) in `seed-params`; F7 (`:429`) in `ck-app` with positions substituted by
     the caller's registers and each `tt-len k` argument checked against the tie table; F8
     (`:430`) at every definition and every branch bind, killing facts, symbolic facts
@@ -229,15 +229,15 @@ Two commits, 2a then 2b, each under the build rule.
     `i-const` gains the two arms.
 - **Target, commit 2b:** `check.chiral`'s arithmetic and loaded ranges, each name
   `tck-`-prefixed:
-  - F11 (`:433`) at a typed `i-prim d op a b`, `op` one of `"+"`, `"-"`, `"*"`. Each
-    operand read as an interval with both ends, a missing floor as `tck-i64-min`, a
-    missing ceiling as `bt-top`, the ceiling `bt-top - 1` under `(s-lt, r)` and the floor
-    `tck-i64-min + 1` under `(s-gt, r)`, holes unread. `+` gives `[lo_a + lo_b, hi_a +
-    hi_b]`, `-` gives `[lo_a - hi_b, hi_a - lo_b]`, `*` only where one operand's fact is
-    `[k, k]` with `k >= 0`, giving `[lo * k, hi * k]` of the other, and `[0, 0]` at
-    `k = 0` with no quotient taken. Each end passes §2's overflow test before it is
-    computed; an end that fails leaves `d` with no fact at all. The symbolic shift per the design's table for `+` by `[k, k]` (`s = k`) and `-`
-    by `[k, k]`, `k > tck-i64-min` (`s = -k`); `*` moves none; every fact naming `d`
+  - F11 (`:433`) at a typed `i-prim d op a b`, `op` one of `"+"`, `"-"`, `"*"`, over `E411`'s rules in `typing/refine` (§2). Each
+    operand read as an `Rng` by `ar-of-c` of its `Constraint` after the ceiling is tightened to `bt-top - 1` under `(s-lt, r)` and the floor to `ar-min + 1` under `(s-gt, r)`, holes unread: a missing floor reads as `ar-min`, a
+    missing ceiling as `bt-top`, an empty interval as `ar-word`. `+` takes `ar-add` of the two, `-` takes `ar-sub`, and `*` takes `ar-mul` of the other operand and `(rng k k)` only where one operand's fact is
+    `[k, k]` with `k >= 0`, so `k = 0` passes `ar-mul-ok` before any quotient and answers `[0, 0]`. `E411` tests each end against the word before it computes it and answers `ar-word` exactly when a test fails:
+    an `ar-word` answer leaves `d` with no fact at all, no interval and no symbolic fact, and any other answer is `d`'s interval by `ar-c`. An answer that is the word with no test failed, an operand already the whole word shifted by 0, loses only a fact it could have kept.
+    F11's own are the reading, the reach (`*` only by a constant `k >= 0`), the word answer's reading and the shift; the overflow tests and the interval arithmetic are `E411`'s, one rule read by the kernel's walk and by F11.
+    ⚑ *2026-11-22: read F11's own interval arithmetic and tests against `tck-i64-min` and `bt-top`, the product's floor end by `x < q + 1` under a non-zero remainder; `E411`'s SPEC holds them as `ar-add`, `ar-sub` and `ar-mul` (§2, §5), and a product equal to -2^63 now loses its fact (LE-50).*
+    The symbolic shift, on an answer other than `ar-word`, per the design's table for `+` by `[k, k]` (`s = k`) and `-`
+    by `[k, k]`, `k > ar-min` (`s = -k`); `*` moves none; every fact naming `d`
     dropped. Computed from the operands before F8's kill on `d`, installed after (§2).
   - The weakening (`:436-441`): every install by F5, F6 and F11 puts `(s-le, r)` beside
     each `(s-lt, r)` and `(s-ge, r)` beside each `(s-gt, r)`; F9's install is step 4's.
@@ -251,11 +251,11 @@ Two commits, 2a then 2b, each under the build rule.
     questions 1 and 6, `:374`, `:379`).
 - **Gate:** commit 2a registers Phase 143, with `tools/test/index-proof.sh` behind
   `prog/gate-index-proof.chiral` and §4's step-2 rows P1 to P11c, R1 to R20, R19b and
-  R20b, with their mutants; commit 2b adds rows P12 to P21 and R21 to R31 with theirs.
+  R20b, with their mutants; commit 2b adds rows P12 to P21 and R21 to R32 with theirs.
 - **Size:** commit 2a about 345 lines into the trusted checker (types, relation and
   signature 110, the walk 230 of the design's 260, F9's 30 landing in step 4, F2's
-  widened source and the `"blen"` tie 5); commit 2b about 120 (F11 and the weakening 110,
-  F12 10). Fixtures and judge about 300 for 2a and 140 for 2b. `check.chiral` sits
+  widened source and the `"blen"` tie 5); commit 2b about 95 (F11 and the weakening 85, F12 10; read 120 and 110 before `E411` held F11's tests, LE-50).
+   Fixtures and judge about 300 for 2a and 140 for 2b. `check.chiral` sits
   outside the compiler closure (PRB-70), so the compiler's emission does not move and
   each commit converges at `C1 == C2`, 2a on the `ssa.chiral` and `erase.chiral` edits.
 
@@ -295,8 +295,8 @@ Two commits, 2a then 2b, each under the build rule.
     redefined since (killed by F8), or a `Buf`, `Hbuf` or `Bbuf` register its face admits;
     every `i-sput` index entails `lo >= 0`; an `i-prim "bget"` counts as an open `i-bget`
     (§2). `i-sys`, `i-bptr`, `i-rget`, `i-rput` keep the refusal.
-  - Q15 (`:388`) in J: a block J binds to an upper name declares no `tt-rng` or `tt-len`
-    at a parameter or result, refused naming the upper name, the block and the position.
+  - Q15 (`:388`) in J: a block J binds to an upper name declares no `tt-rng` or `tt-len` at a parameter, and no `tt-len` or symbolic `tt-rng` (a `Constraint` holding a symbolic fact) at a result, refused naming the upper name, the block and the position. A closed `tt-rng` result stands: F10 proved it at the block's `t-ret` and B5 admits only a checked block, so the fact holds for every caller, a lowered caller meeting it at its upper `I64` by `tal-sub?` and forgetting it, a block caller installing it by F7 unsubstituted; Q15's reason is a parameter's, where a lowered caller holds a `tt-i64` that meets no refined seat (`docs/arcs/parts/lowering-and-emit-LE77.md` §2, "Why `E346` refuses a `tt-len` result"). J meets a result position by `tal-sub?` and a parameter position by `tal-ty=?` (`LE56`'s J, as its revisit against `E410`'s audit amends it). The result half is the signature check's (`tck-sig-wf`, step 2a) until `E363`'s F10e admits a symbolic result (`LE68.md:448`), and Q15 keeps refusing that at J. `E410`'s `nb-unpack32`, at `tt-rng [0, 4294967295]`, is the first closed result (`E410 SPEC` §2, R3).
+    ⚑ *2026-11-22: read "no `tt-rng` or `tt-len` at a parameter or result"; `E410`'s SPEC audit (R3, FIXes 1 and 2) needs a closed result on a J-bound block (LE-50).*
   - E1's second argument: the labels B5 admitted.
 - **Size:** about 70 lines, with `tck-fn-acc`'s lines moved out of commit 2a's walk count;
   rows in `(cat A)` modules through `LE56`'s surface.
@@ -396,10 +396,10 @@ Two commits, 2a then 2b, each under the build rule.
     returned at `[0, 255]` (F12's `sw16` range); R28 `i - 1`, `i` at ceiling 0 with no
     floor, returned at ceiling -1 (F11's `-` test); R29 `x * 4`, `x` at
     `[0, 2^62]`, returned at `[0, 2^62]` (F11's product ceiling test); R30 `x * 3`, `x` at
-    `[-3074457345618258603, 0]`, the floor quotient of -2^63 by 3, returned at ceiling 0
-    (F11's product floor test, §2's Euclidean quotient); R31 `j := i - 1`, `i` declared
+    `[-3074457345618258603, 0]`, the floor quotient of -2^63 by 3, returned at floor 0
+    (F11's product floor end: the corner wraps to `bt-top`, `ar-mul-ok` refuses it, and an untested corner product sorts the wrap into `[0, bt-top]`); R31 `j := i - 1`, `i` declared
     `(s-gt, 1)` with `m` at position 1, `j` and `m` passed to a callee declaring
-    `(x (s-gt, 1), y tt-i64)` (F11's shift at `s = -1` makes `(s-gt, r)` `(s-ge, r)`).
+    `(x (s-gt, 1), y tt-i64)` (F11's shift at `s = -1` makes `(s-gt, r)` `(s-ge, r)`); R32 `j := i + 1`, `i` declared `(s-gt, 1)` with no ceiling and `m` at position 1, `j` and `m` passed to the same callee (F11's `ar-word` answer moves no symbolic fact: the sum may wrap to -2^63).
   - Mutants, each convicted on its bracket: F1 dropped [P1]; F2's tie dropped [P8]; F3's
     tie dropped [P8b]; F4's `band` rule dropped [P2]; F4's `shr` rule dropped [P3]; F4
     reading `bxor` by `bt-band` [R20b]; F4's shift amount read from `b`'s ceiling [R20]; F5's `<i` and `<=i` facts swapped [R2, P9]; the false branch given the
@@ -414,12 +414,12 @@ Two commits, 2a then 2b, each under the build rule.
     carrier widening dropped [P11]; the `"blen"` prim making no tie [P11b]; F2 tying a
     `tt-word` source [R19b]; `ck-args` reading a register's fact at every seat [P11c].
   - Mutants, commit 2b: F11's `+` rule dropped [P12]; its `-` rule dropped [P13]; its `-`
-    computing `[lo_a - lo_b, hi_a - hi_b]` [R21]; its `*` rule dropped [P14]; its `*`
-    taking `[lo_a * lo_b, hi_a * hi_b]` of two non-constant operands [R22]; its `*`
-    admitting `k < 0` [R23]; its `+` test dropped [R24]; its `-` test dropped [R28]; its
-    product ceiling test dropped [R29]; its product floor test reading `x < q` alone
-    [R30]; its product test taking `bt-top / k` at `k = 0` [P21, the checker dies at
-    `ud2`]; its shift keeping `(s-gt, r)` at `s = -1` [R31]; its ceiling read as 2^63 - 1 under `(s-lt, r)` [P15]; its floor read as -2^63
+    reading `ar-sub` with the ends uncrossed, `(rng (- a1 a2) (- b1 b2))` [R21]; its `*` rule dropped [P14]; its `*`
+    calling `ar-mul` on two non-constant operands [R22]; its `*`
+    admitting `k < 0` [R23]; `ar-add`'s test answered true, `E411`'s M1 needle [R24]; `ar-sub`'s test answered true [R28];
+    `ar-mul`'s test answered true, `E411`'s M3 needle [R29, R30];
+    `ar-mul-ok`'s zero test dropped [P21: the corner `ar-min` by 0 refused, or the checker dies at
+    `ud2` on `bt-top / 0`]; F11 moving symbolic facts on an `ar-word` answer [R32]; its shift keeping `(s-gt, r)` at `s = -1` [R31]; its ceiling read as 2^63 - 1 under `(s-lt, r)` [P15]; its floor read as -2^63
     under `(s-gt, r)` [P20]; its shift admitting `s = 2` for `(s-lt, r)` [R25]; its `-`
     shift dropped [P16]; its self-name drop removed [R26]; the weakening not installed at
     F5 [P17], at F6 [P17b] and at F11 [P16b]; the weakening also installing `(s-lt, r)`
@@ -467,9 +467,9 @@ Two commits, 2a then 2b, each under the build rule.
   `tck-trapped` is empty; B2 a write into a `tt-bytes` parameter; B3 a width-2 slot write
   at index `-2` with a hole at `-1` and no floor; B4 an `i-prim "bget"`; B5 a block bound
   by a `prim2lib-table` row with a `tt-rng` parameter (Q15); B6 a proved access in a block
-  B5 did not admit (E1); accept B7 the same block admitted. Mutants: the write-target
+  B5 did not admit (E1); accept B7 the same block admitted; accept B8 a block bound by a `prim2lib-table` row declaring a closed `tt-rng [0, 255]` result, F10 proving it from `band` with 255, run, exit 42 (Q15's closed result); refuse B9, where `E363`'s F10e has landed, a block bound by a `prim2lib-table` row declaring a `tt-rng` result holding `(s-le, 0)` (Q15's result half). Mutants: the write-target
   clause dropped [B2]; the slot floor narrowed to a test for `-1` [B3]; `tck-trapped`
-  holding `i-bget` [B1]; `i-prim "bget"` uncounted [B4]; Q15 dropped [B5]; E1's admitted
+  holding `i-bget` [B1]; `i-prim "bget"` uncounted [B4]; Q15 dropped [B5]; Q15 refusing a closed result [B8]; Q15's result half dropped [B9]; E1's admitted
   set holding every label [B6].
 - **Step 6 rows:** the census printed and compared with `census.tsv`, the constant accesses
   among the proved. Mutants: the census counting a proved access as open [census]; one
@@ -478,7 +478,7 @@ Two commits, 2a then 2b, each under the build rule.
 - **Images:** no emitted byte of any program moves at any step; every build converges at
   `C1 == C2`; Phase 58 moves only on re-pinned rows.
 - **Done when:** Phase 143 is green with each landed step's rows, every mutant above
-  convicted on its row, and the steps' pins unchanged elsewhere.
+  convicted on its row, and the steps' pins unchanged elsewhere. Rows 99 and mutants 82. ⚑ *2026-11-22: read 96 rows and 80 mutants, R30 returned at ceiling 0, and F11's own `-` formula, `+`, `-` and product tests and `k = 0` quotient as mutants; F11 reads `E411`'s rules, so those mutants edit `refine.chiral` on the scratch tree, the two product tests are one, R30 meets the floor its mutant reddens, and R32, B8 and B9 join with three mutants (LE-50).*
 
 ## 5. Residue and links
 
@@ -488,8 +488,8 @@ Two commits, 2a then 2b, each under the build rule.
   first is a linear sum, `E41`'s at both levels (question 6, `:379`). A loop whose entry
   declares a bare `tt-i64` keeps its accesses open, since nothing infers an invariant
   (`:449-450`, `DMLPLDI98:11`), row Y7. A sum, difference or product that may wrap carries
-  no fact, eBPF's choice (`LXBPFVERC:13511-13512`); DTAL's other reading, a trap after
-  the add (`DTAL:452`), would be a run-time check of `N19`'s kind and is not taken.
+  no fact, eBPF's choice (`LXBPFVERC:13511-13512`), read from `E411`'s `ar-word` answer; DTAL's other reading, a trap after
+  the add (`DTAL:452`), would be a run-time check of `N19`'s kind and is not taken. A `shl` by a constant, which `E411`'s `ar-shl` answers, stays outside F11's reach (design question 6) and takes no fact.
   ⚑ *2026-11-19: read "no addition rule, so a counted loop stays open", with this file
   designing no rule and `i-bget`'s `[0, 255]` read by no fact; the design's revisit LE-19
   added F11, the weakening and F12, which commit 2b builds and rows X8 to X11
@@ -511,7 +511,7 @@ Two commits, 2a then 2b, each under the build rule.
 - **Owed outside this file:** `docs/elements/ledger.md:599` names F1 to F12 since LE-19;
   `docs/elements/catalog.md:777` lists the facts' sources (constants, `i-blen`, `i-bnew`,
   `E275`'s rules, the comparison) without F11's arithmetic, F12's loaded ranges, the
-  weakening or F2's widened source (LE-19), the session's edit.
+  weakening or F2's widened source (LE-19), the session's edit; and its "a block bound to an upper name declares none" reads, since LE-50, none at a parameter and no `tt-len` or symbolic `tt-rng` at a result.
 - **Related:** [[arcs/lowering-and-emit-arc]] `LE56`, `LE59`, `LE64`, `LE68`; `E330`,
   `E319`, `E334`, `E301`, `E336`, `E259`, `E275`, `E279`, `E9`, `E41`, `E176`;
   [[arcs/enforcement-arc]] `N8`, `N15`, `N17`, `N18`, `N19`, `N22`, `N76`;
@@ -522,8 +522,8 @@ element after `LE56`, and FLAG (2), F2 over an `i-blen` that refuses every carri
 design's revisit LE-19 amended question 12 (`:385`) to land steps 1 to 4 on today's tree
 and F2 (`:424`) to the five carriers, so both close.*
 
-Next step: steps 1, 2a, 2b and 3 once `E330` has landed; step 4 after `E319`; steps 5 and
-6 after `LE56`'s element. ⚑ *2026-11-19: read "`pipeline-audit` at SPEC level"; §6 ran it.*
+Next step: a bounded re-audit of the LE-50 parts; step 1 once `E330` has landed, 2a, 2b and 3 once `E411`'s step 2 has too; step 4 after `E319`; step 5 after `E410`'s step 5,
+and step 6 after it. ⚑ *2026-11-19: read "`pipeline-audit` at SPEC level"; §6 ran it.*
 
 ⚑ *2026-11-18, the session: `E218`'s SPEC claimed Phase 142 at `3238c470`, before this SPEC landed, so this gate takes Phase 143, free across `docs/`, `records/`, `tools/`, `prog/` and `.planning/` at `605c9b47` (the first-free rule, `records/author-calls.md:73`).*
 
