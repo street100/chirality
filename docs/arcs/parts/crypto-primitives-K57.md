@@ -816,7 +816,7 @@ it is no trigger for that part.
 | 2 | `E246` steps 4 and 5: `otk-chacha0` and `otk-chacha0-open` apply `cha-block0` | as at 1 |
 | 3 | `K58` part 5: `aead-seal` and `aead-open` onto `E246`'s record, `pl-otk` gone | as at 1; `crypto/otk` is the one module in `lib/` applying `cha-block0` |
 | 4 | `enforcement/N53` (`E331`), `N54`, `N91` built | as at 1 |
-| 5 | `E253`'s follow-on: the cut and the core's list | **true** at the loader |
+| 5 | `E253`'s follow-on: the cut and the core's list | **true** at the loader ⚑ *2026-11-22 (CP-97, CP-98): rows 2 to 4 cannot be built in this order. The order the waits allow is `E253` step 1; `N53` and `N54`; `E246` steps 1 and 2; `N91`; `E246` step 3; `E246` steps 4 and 5; `K58` part 5; `E253` step 4 (`docs/elements/specs/E253-chacha20-held-requirements-2-3-SPEC.md:692`, `docs/arcs/parts/crypto-primitives-K58.md:778-913`)* |
 
 `records/author-calls.md:714` lands `K58` after `K55` and `K57`, which commits
 1 to 3 keep. `E253` steps 2 and 3 commute with commits 2 and 3. **The window**

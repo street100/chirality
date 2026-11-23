@@ -628,7 +628,7 @@ counter `block-init` sees is below 2^32, `cha-block0`'s 0 included.
 
 ### Step 4: the module cut and the core's importer list. Waits on `N53`, `N54`, `N91`
 
-- **Waits on** `enforcement/N53` (`E331`, audited, unbuilt), `enforcement/N54` ⚑ *2026-11-22 (CP-97): step 4 also waits on `K58` part 5, since `crypto/poly1305` is not on the core's importer list and `pl-otk` calls block 0 until then.*
+- **Waits on** `enforcement/N53` (`E331`, audited, unbuilt), `enforcement/N54` ⚑ *2026-11-22 (CP-97): step 4 also waits on `K58` part 5, since `crypto/poly1305` is not on the core's importer list and `pl-otk` calls block 0 until then. CP-98: part 5 takes `K30`'s token through `E246` step 4, so step 4 waits on `K30` too (`designed`, `unminted`; `docs/arcs/parts/crypto-primitives-K58.md:778-913`).*
   (open, no design) and `enforcement/N91` (open, no design;
   `docs/arcs/enforcement-arc.md:1698`, whose row records that neither a fixture
   module nor "roots get an identity" can be built as stated until its design

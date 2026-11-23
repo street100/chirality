@@ -395,7 +395,7 @@ and `EphemeralSecret` on 2026-10-14 found no pin for either; the one `smart cons
   both ChaCha20 entries read; E214 for the key term; E215
   and `key-custody/KC17` (GAP-31) for `otk-draw`; E216 for `otk-derive`; `K34`
   for `otk-pwd`; `K24`'s pin reader for the vector rows V0 to V2. Built already: E242 (`checker-core/CK31`, PRB-113) and E208, the
-  gate's floor (`records/author-calls.md:546`). One element builds once all land. ⚑ 2026-11-22, CP-85: `K57` is `E253`, SPEC `blocked` on its R1; `K24` is `E248`, SPEC `audited`; `E331` (`N53`) is `audited` and unbuilt. The build adds `enforcement/N91` for the kept kernel's named reach, and the session key's counter-0 confinement, held by no row and owed by `K58` with `K57` (§8, points 2, 4 and 7).
+  gate's floor (`records/author-calls.md:546`). One element builds once all land. ⚑ 2026-11-22, CP-85: `K57` is `E253`, SPEC `blocked` on its R1; `K24` is `E248`, SPEC `audited`; `E331` (`N53`) is `audited` and unbuilt. The build adds `enforcement/N91` for the kept kernel's named reach, and the session key's counter-0 confinement, held by no row and owed by `K58` with `K57` (§8, points 2, 4 and 7). ⚑ 2026-11-22, CP-94, CP-98: `E253`'s SPEC is `audited` and holds the confinement (entries at `[1, 2^32)`, `cha-block0`, the importer list at its step 4); `K58` part 5 removes `pl-otk` before that step.
 - **Size:** M, `unmeasured`. One `lib/crypto/` module of about 80 to 110 lines:
   the record and its inner record, `Src`, four generators, the receiver entry and two consumers. O8's
   head was 6 lines for one generator and one consumer. About 10 lines change in
@@ -647,7 +647,7 @@ row holds it today. The natural home is `K58`: the AEAD's session key as a type
 of its own whose one counter-0 path is this element's two entries and whose
 stream entry takes counter 1 upward, with `K57`'s typed entry refusing it at
 counter 0. That form is `K58`'s design and is not taken here. It joins this
-design's build waits (`:398`) and is returned as FLAG K55-F1.
+design's build waits (`:398`) and is returned as FLAG K55-F1. ⚑ 2026-11-22: taken by `E253`'s audited SPEC and `docs/arcs/parts/crypto-primitives-K58.md:778-913`.
 
 **What it needs from `:829`.** Nothing. No `Otk` generator draws at a per-use
 position: `otk-chacha0` spends a counter-kept nonce token, `otk-derive` derives,
