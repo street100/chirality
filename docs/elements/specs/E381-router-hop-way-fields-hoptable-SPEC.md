@@ -19,7 +19,7 @@ updated: 2026-11-22
 > design was read at `96fb855b` after its re-audit (§9), and after SN-30 (§10) at its re-audit (§11); `E357`'s SPEC carries
 > `hop-table-link` and the parameters `r v k g` by its revisit SN-27 (§11) and
 > reads `audited` after its re-audit (§12, `:6`), its seven-parameter form unmeasured
-> (Q16 owed); `shrednet/SN7` decisions 30 and 31 (`docs/arcs/parts/shrednet-SN7.md:957-958`). ⚑ §11 carries `E405`'s router side (SN-49). ⚑ §13 carries design §17 (SN-55): a joined party never served from `peers-heard` or skipped by a summary, and the hear's three tests. ⚑ §15 carries design §19 (SN-62): the record of a way whose give failed `mark-check`.
+> (Q16 owed); `shrednet/SN7` decisions 30 and 31 (`docs/arcs/parts/shrednet-SN7.md:957-958`). ⚑ §11 carries `E405`'s router side (SN-49). ⚑ §13 carries design §17 (SN-55): a joined party never served from `peers-heard` or skipped by a summary, and the hear's three tests. ⚑ §15 carries design §19 (SN-62): the record of a way whose give failed `mark-check`. ⚑ §17 carries design §21 (SN-75): the hear's dialed test reads `E357`'s `hop-table-dialed`.
 
 ## 1. Deliverable
 
@@ -118,7 +118,7 @@ stay owed (design residue 7, §9).
 - **Change:** at the build's HEAD confirm, each by a named anchor:
   `lib/protocol/shrednet/hop-table.chiral` with `HopTable` binding
   `(l CryptoForm) (p CryptoForm) (B (type 0)) (r CryptoForm) (v CryptoForm) (k CryptoForm) (g CryptoForm)`
-  and `hop-table-link` with its four arms, `sock-link.chiral`, `pool-bus.chiral`,
+  and `hop-table-link` with its four arms, ⚑ §17: `hop-table-dialed` with `HopTableDialedR`'s one arm and `StreamOrigin`'s three (E357 SPEC `:186`, `:198`, §17), `sock-link.chiral`, `pool-bus.chiral`,
   `run_phase 159`; `lib/protocol/shrednet/mark.chiral` with `mark-of`,
   `party-of`, `party-mark`, `mark-digest-get`, `mark-size`,
   `mark-digest-cmp`, `mark-crypto-form`, `party-crypto-form`, and
@@ -237,7 +237,7 @@ stay owed (design residue 7, §9).
     `hop-table-join-refused` with the table unchanged; else the pair consed
     onto the list at the party's digest, `nil` when absent.
   - `hop-table-hear-peer`, a `(Party k)`, a link id `L` and the table: row H's
-    drop, which every arm below keeps; then (⚑ §13, design §17) **dialed only**: `L` within 1 to 65534 and `hop-table-link L` answering the stream arm, else `hop-table-hear-refused`; **the first live entry stands**: `m-lookup` of the party's digest answering `L` leaves the table as it is, answering `hop-table-heard`, and answering another id answers `hop-table-hear-refused`, the entry unchanged; **one party per link**: an `m-fold` finding any entry whose id is `L`, held for another party, answers `hop-table-hear-refused`; after the drop every entry is live, so each test reads live entries alone. ⚑ *Said until 2026-11-22: "an entry already at the digest replaced", any link id admitted (design §17, FD-247 item 4(d))* Else
+    drop, which every arm below keeps; then (⚑ §13, design §17) **dialed only**: `hop-table-dialed L` answering `hop-table-dialed-read` with `true`, the table taken from that arm (E357 SPEC `:198`, §17), else `hop-table-hear-refused`; ⚑ §17, *said until 2026-11-22: `L` within 1 to 65534 and `hop-table-link L` answering the stream arm*; **the first live entry stands**: `m-lookup` of the party's digest answering `L` leaves the table as it is, answering `hop-table-heard`, and answering another id answers `hop-table-hear-refused`, the entry unchanged; **one party per link**: an `m-fold` finding any entry whose id is `L`, held for another party, answers `hop-table-hear-refused`; after the drop every entry is live, so each test reads live entries alone. ⚑ *Said until 2026-11-22: "an entry already at the digest replaced", any link id admitted (design §17, FD-247 item 4(d))* Else
     `hop-table-hear-full` when the live count is at `peers-heard-room`; else
     inserted (G9, G13). Neither refusal inserts anything.
   - `hop-table-hold`, generic in `l p B r k g` at `v` = `mark-crypto-form`,
@@ -259,7 +259,7 @@ stay owed (design residue 7, §9).
   one line per reading, then `done`, and judges nothing (`E347`'s subject
   form, as `E357`'s Step 4 takes it). It imports `hop-table.chiral`,
   `sock-link.chiral` and `pool-bus.chiral` and the manifest; it makes stream
-  and tether links over socketpairs by `E357`'s makers at `slot` `true`, ids from `next-link` at 1 (E357 SPEC `:193`, §15), one stream at `slot` `false` for G9's accepted link, its id from `next-local` at 65535 (⚑ §13), and a bus link by
+  and tether links over socketpairs by `E357`'s makers, streams at `stream-origin-dial` and tethers at `slot` `true`, ids from `next-link` at 1 (E357 SPEC `:193`, §15), one stream at `stream-origin-accept` for G9's accepted link, its id from `next-local` at 65535 (⚑ §13), then one at `stream-origin-redial` for G9's relinked link `LR`, its id from `next-local` at 65536 (⚑ §17; *said until 2026-11-22: streams at `slot` `true`, the accepted one at `slot` `false`, no relinked one*), and a bus link by
   `pool-bus-open`, closes a stream link by closing its peer's end and running
   one `hop-table-wake` at the subject's `now` with `none`, `ps-nil` and `pl-nil` (E357 SPEC `:214`, §16), the table taken from its one arm, and instantiates `r` at `hop-crypto-form`, `v` at
   `mark-crypto-form`, `k` at `party-crypto-form` and `g` at `SN25`'s
@@ -347,7 +347,7 @@ stay owed (design residue 7, §9).
     refused read leaving no earlier row joined; eight hops read; the join
     refuses the same three; a route from a stream to a tether reads and
     joins; on a table with nothing joined, a read of party U on route a then U on route b refuses `hop-table-read-twice` at row 1, U not joined, and after U is read alone a second read naming U refuses at its row 0, `[w-peer U]` still answering U's first route (design decision 15).
-  - **G9** on a table with nothing heard, holding the subject's links (⚑ §13): P heard on dialed stream `L1`, heard; X heard on the accepted stream, its id from the local range, refused; Y heard on `L1` refused; P heard again on `L1` heard, the table as it was; Z heard on the bus link refused; `[w-peer P]` answering `(route-of (hop-peer L1) nil)` and `[w-peer X]`, `[w-peer Y]`, `[w-peer Z]` `none`. Then 255 parties more, each on its own dialed stream, all heard; the 257th, on a 257th, `hop-table-hear-full`. ⚑ *Said until 2026-11-22: 256 parties heard on live link 1 (design §17)*
+  - **G9** on a table with nothing heard, holding the subject's links (⚑ §13): P heard on dialed stream `L1`, heard; X heard on the accepted stream, its id from the local range, refused; Y heard on `L1` refused; P heard again on `L1` heard, the table as it was; Z heard on the bus link refused; `[w-peer P]` answering `(route-of (hop-peer L1) nil)` and `[w-peer X]`, `[w-peer Y]`, `[w-peer Z]` `none`. ⚑ §17: W heard on the relinked stream `LR`, made at `stream-origin-redial`, its id 65536 from the local range, heard, `[w-peer W]` answering `(route-of (hop-peer LR) nil)`. Then 254 parties more, each on its own dialed stream, all heard; the 257th, on a 257th, `hop-table-hear-full`. ⚑ *Said until 2026-11-22: 256 parties heard on live link 1 (design §17); then, until SN-75, no relinked stream and 255 parties more*
   - **G10** `hop-route-links` of `[hop-peer 1, hop-tether 4, hop-bus 6]`
     answers `(route-of 1 (4 6))`; of `[hop-held]` and of an open-built
     `[hop-peer 1, hop-held]`, `none`.
@@ -365,7 +365,7 @@ stay owed (design residue 7, §9).
   - **G15** for a one-step route on a stream link and on a tether link, and a
     stream then a tether, `connection-open` at the pair `hop-route-pair`
     answers, over the `(Route I64)` `hop-route-links` answers, answers `connection-opened`
-    (E357 SPEC §6 residue 3). **G16**, the route by party, is §9's; **G17** to **G20**, the summaries, are §11's; §13 extends G3, G9, G13, G16, G17 and G19 in place. **G21** to **G25**, the record of a failed give, are §15's.
+    (E357 SPEC §6 residue 3). **G16**, the route by party, is §9's; **G17** to **G20**, the summaries, are §11's; §13 extends G3, G9, G13, G16, G17 and G19 in place. **G21** to **G25**, the record of a failed give, are §15's; ⚑ §17 extends G9 with a relinked stream's party.
   - **X1**, **X2** `x1-way-mark` and `x2-hold-kind` refused
     `load: type mismatch`; each twin exit 42.
   - Phases 138, 139, 147, 159, 174, 181 green, and `E405`'s (§11).
@@ -398,7 +398,7 @@ stay owed (design residue 7, §9).
   | M21 | the read inserts by `m-insert`, no joined test | a second row for a party replaces the first | G8 |
   | M22 | `hop-table-join-gated` appends its pair at the tail | an earlier gated join shadows a later one | G6 |
 
-  M23 and M24, the route by party's, are §9's; M25 to M30 §11's; M31 to M36 §13's; M37 to M47 §15's. X1 and X2 rest on the kernel's kind refusal (E385 SPEC `:71`) and carry no mutant here. A red outside a pin is a finding, never a re-pin without a reason written beside it.
+  M23 and M24, the route by party's, are §9's; M25 to M30 §11's; M31 to M36 §13's; M37 to M47 §15's; M48 §17's. X1 and X2 rest on the kernel's kind refusal (E385 SPEC `:71`) and carry no mutant here. A red outside a pin is a finding, never a re-pin without a reason written beside it.
 - **Done when:** `tools/test/run-tests.sh` prints Phase 180 green with every
   mutant at its pinned red set, Phases 138, 139, 147, 159, 174, 181 and `E405`'s green, and the
   ledger row reads `built`.
@@ -971,10 +971,10 @@ mutants M1 to M30 stand.
   reads `joined` itself (§9), so a `w-peer` way reads `joined` twice, the price
   of the shared def.
 - **The hear** (Step 2 `:239-242`, the sum `:189`). After row H's drop: the
-  dialed test, `L` within 1 to 65534 and `hop-table-link L` answering the
-  stream arm, the slot range being where `node-link-stream` at `slot` `true`
-  puts a dialed stream and the local range from 65535 where an accept goes
-  (E357 SPEC `:193`, residue 2 at `:1536`; `shrednet-SN14.md:283`); the
+  dialed test, `hop-table-dialed L` answering `true`, the record
+  `node-link-stream` sets at `stream-origin-dial` and `stream-origin-redial`
+  and not at `stream-origin-accept`, reading no id's range (E357 SPEC `:193`,
+  `:198`, §17; ⚑ §17, *said until 2026-11-22: `L` within 1 to 65534 and the stream arm, the slot range where `node-link-stream` at `slot` `true` put a dialed stream and the local range from 65535 where an accept went, E357 SPEC `:193`, residue 2 at `:1536`; `shrednet-SN14.md:283`*); the
   first-live test, an entry at the party's digest naming `L` leaving the
   table as it is, answering heard, and one naming another id refusing; the
   one-per-link test, an `m-fold` over `peers-heard` for an entry naming `L`,
@@ -1074,7 +1074,7 @@ and step 4's measured cost, now with the descriptor peak.
   hear `:348`, decisions 4 and 8 `:371`, `:375`, §6 `:486`, `:493`, `:501`,
   §18 `:1501-1546`; FD-247 (`records/findings.md:6920`) carrying
   PRUNSTER22:405, :832, :1253-1254, :1291, KADDHTGO:608, KADEMLIA02:193;
-  `node-link-stream` at `slot` `true` and `false` (E357 SPEC `:193`) and the
+  `node-link-stream` at `slot` `true` and `false` (E357 SPEC `:193`; ⚑ §17: since SN-75 the maker takes a `StreamOrigin` and the hear reads `hop-table-dialed`, `:198`, §17, re-read at §18) and the
   accept's call at `false` (`:1536`; `shrednet-SN14.md:283`); `hop-table-link`'s
   arms (row C); `m-fold`'s pure step (`lib/prelude/map.chiral:163`); the
   catalog and ledger rows (`docs/elements/catalog.md:812`,
@@ -1204,7 +1204,7 @@ row P `:79`, the constraints `:85`, Step 1 `:162`, `:171`, `:174`, Step 2
   `i64-cmp`'s reach as above.
 - **Step 3 adds** (the subject): tables T21 to T25, each with nothing
   recorded and holding the subject's links; dialed streams L1 to L7 by
-  `E357`'s maker at `slot` `true`; the tether 4 and the bus 6 of G3 and G2;
+  `E357`'s maker at `stream-origin-dial` (⚑ §17, *said until 2026-11-22: at `slot` `true`*); the tether 4 and the bus 6 of G3 and G2;
   marks A, B, C of three values, and M1 to M256 by `mark-of` of 256 distinct
   byte strings built in a loop, each asked over a route alone, no value
   held; party G joined under grant g1 by `hop-table-join-gated`. Every
@@ -1361,5 +1361,117 @@ holds its line. Owed before any edit lands: P1 to P9, `E357`'s Q16, and step
 by principle and open to a veto: a record ends with its link and does not
 follow a tether across `SN29`'s relink (design §19 item 3), where libtorrent
 keeps an address banned.
+
+Next: P1 to P9 at implement, after row T.
+
+## 17. ⚑ Revisit SN-75, 2026-11-22: the hear's dialed test reads `hop-table-dialed`
+
+**AMEND.** Trigger: `E357`'s revisit SN-75 (`records/shrednet.md:683`), E357
+SPEC §17 and its re-audit §18
+(`docs/elements/specs/E357-connection-type-over-hop-table-SPEC.md:1683-1884`),
+and design §21 with its re-audit §22
+(`docs/arcs/parts/shrednet-SN18.md:1851-1941`, `:1943-1980`). A relinked
+dialed stream takes the local range (`shrednet-SN50.md:277`), so the dialed
+test as written refused a party on a stream this node redialed. E357 SPEC §17
+gives `nl-stream` a `dialed` record set by `node-link-stream`'s
+`StreamOrigin` (`:186`, `:193`) and adds `hop-table-dialed`, generic in
+`B r v k g`, a link id and the table, answering `HopTableDialedR`'s one arm
+`hop-table-dialed-read (dialed Bool) (1 t …)`: `true` only for a live
+`nl-stream` of that id recording `true`, reading no id's range (`:198`).
+Design §21's list (`:1919-1925`) was read against this SPEC before it was
+written here. The shape, R1, F1, G1, P-b, steps 0 to 5, rows G1 to G25 but
+G9, and mutants M1 to M47 stand. Written in place above, lines held at 1365:
+`:22`, Step 0 `:121`, Step 2 `:240`, Step 3 `:262`, G9 `:350`, `:368`, §4
+`:401`, §13's reason `:974-977`, §14's citation `:1077`, §15's subject
+`:1207`.
+
+- **The hear** (Step 2 `:240`). After row H's drop, the dialed test is one
+  call, `hop-table-dialed L`, the table taken from its one arm and the hear
+  going on when it carries `true`, else `hop-table-hear-refused`. The id's
+  range test and `hop-table-link L`'s stream-arm test retire together:
+  `hop-table-dialed` answers `false` for a tether, a bus, an accepted stream,
+  an id 0 or below and a closed link (`:198`), so the refusals G9 pins for the
+  accepted stream and the bus link stand on the one call. The first-live and
+  one-per-link tests, the room test and the drop are untouched. The hear sits
+  in `hop-table.chiral` beside `hop-table-dialed`, so nothing is imported.
+- **The base check** (Step 0 `:121`): `hop-table-dialed`, its sum and
+  `StreamOrigin`'s three arms are confirmed at the build's HEAD, or the run
+  stops. They land with `E357`'s Step 1 as its §17 amends it; row T already
+  orders `E357` first, and `E357`'s Q20 is owed before that step.
+- **The subject** (Step 3 `:262`). Stream links are made at
+  `stream-origin-dial` from `next-link` at 1, tethers at `slot` `true` (the
+  tether maker keeps `slot`, E357 SPEC §17); the accepted stream at
+  `stream-origin-accept`, 65535; then one at `stream-origin-redial`, 65536,
+  for G9's `LR`. Over a socketpair the maker cannot tell a dial from an
+  accept, so the origin is the subject's word, E357 SPEC §17's named limit,
+  and the gate reads what the hear does with the record. §15's L1 to L7
+  (`:1207`) are made at `stream-origin-dial`; their ids hold.
+- **G9** (`:350`): W heard on `LR` is heard, and `[w-peer W]` answers
+  `(route-of (hop-peer LR) nil)`, the `w-peer` arm's present-stream test
+  (Step 2 `:215`) passing for a local id. The fill is 254 parties more, so the
+  room is still full at 256 and the 257th still refused; G13's readings over
+  G9's full table hold.
+
+**Mutant.**
+
+| # | edit | breaks | red set |
+|---|---|---|---|
+| M48 | the hear's dialed test reads `L` within 1 to 65534 and `hop-table-link L`'s stream arm again | a party on a stream this node redialed refused | G9 |
+
+M48 turns only W's two readings: X's stream is in the local range and Z's
+link is a bus, so both stay refused, and every other hear in the gate is on a
+stream made at `stream-origin-dial`, in the slot range, which both tests
+admit. M32 (the test dropped) holds G9 through X and Z. M14, M33 and M9 hold
+their pins: W adds one live entry that the fill's count absorbs. A wrong
+record set by the maker or read by `hop-table-dialed` is `E357`'s M59 to M63,
+red in its P10.
+
+- **Size.** Step 2 about level, one call for two tests; Step 3 about 4 lines
+  more; the judge about 3. The sizes `:251`, `:276`, `:302` hold within their
+  rounding.
+- **Residue.** `E379`'s and `E397`'s SPECs took the origins by SN-76
+  (`records/shrednet.md:692`), and `E408`'s takes them by its own (E357 SPEC
+  §17 items 3 to 5); the census of the files naming
+  the two dial origins is `E408`'s SPEC's. The catalog row
+  (`docs/elements/catalog.md:812`) names no test spelling and stays.
+- **Prior art.** go-libp2p keeps a connection's direction from the caller
+  that made it (LP2PSWARM:367, :378; LP2PSWDIAL:616; FD-248) and its DHT
+  admits only queried peers (KADDHTGO:608-609; FD-247), which design §21
+  cites; this stage forks nothing new. No query added; Tor's channel
+  direction stays owed, cited for no claim.
+
+Next: `pipeline-audit` at SPEC level on this section.
+
+## 18. SPEC re-audit, 2026-11-22, after SN-75
+
+**PASS, text-level.** No author-tier FLAG; status `:6` stays `audited`. Read
+against design §21 re-audited at its §22 and E357 SPEC §17 re-audited at its
+§18; no probe, no compiler, no `contain.sh`, no `pack.py` bundle. Lines 1 to
+1365 keep their count, so every citation into them holds its line.
+
+- **Citation truth.** §17 reads in place: SN-75 `records/shrednet.md:683`,
+  SN-76 `:692`; E357 SPEC `:186` (`(dialed Bool)` after `id`, and `StreamOrigin`), `:193`
+  (the stream maker's origin), `:198` (`hop-table-dialed`, `false` for a
+  tether, a bus, no such link), `:1683-1884`; design §21 `:1851-1941`, its
+  list `:1919-1925`, §22 `:1943-1980`; `shrednet-SN50.md:277`; this SPEC's
+  Step 2 `:215` (the `w-peer` arm's stream test), the sizes `:251`, `:276`,
+  `:302`; LP2PSWARM:367, :378, LP2PSWDIAL:616, KADDHTGO:608-609. Each in-place
+  line §17 names carries its change.
+- **Code-forces honesty.** The hear needs one target §2 did not open,
+  `hop-table-dialed`, which is E357 SPEC text, not built: no
+  `lib/protocol/shrednet/` exists and no `.chiral` file names it (grepped).
+  Step 0 now confirms it, as it confirms `hop-table-link`. No shape was
+  re-decided: A2, the three arms and the query are SN50's and E357's.
+- **Plan sizing.** Unchanged: Steps 1 to 4 one commit each, every `lib/` and
+  `prog/` step a leaf under the build rule.
+- **Gate soundness.** G9's new readings have a mutant, M48, traced through
+  every hear in the gate: only W's readings turn. M32, M33, M14 and M9 traced
+  through the added stream and party hold their pins.
+- **Residue.** Every `E#` named is minted: `E357`, `E379`, `E397`, `E403`,
+  `E408`.
+- **Prior art.** §17's stands, design §21's pins; no fork at this stage.
+
+No FIX, no FLAG. Owed before any edit lands: P1 to P9, `E357`'s Q16 and Q20,
+and step 4's measured cost.
 
 Next: P1 to P9 at implement, after row T.
