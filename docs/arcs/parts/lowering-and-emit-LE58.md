@@ -789,7 +789,7 @@ refuses a host that can hibernate.*
 | `pg-unsealed` | PG5 (b), at emit | the entry label found |
 | `pg-relax` | PG5 (c), at emit | the crossing outside `seal-safe-crossings`, or the row outside `seal-safe-rows` and its number, and the function that reaches it |
 | `pg-launch-path`, `pg-launch` | PG8 (a) and (d), at the launcher's emit | the path; the entry label or the crossing outside the launcher set |
-| `seal-window`, `seal-provenance`, `seal-group`, `seal-dumpable`, `seal-userns`, `seal-userns-unread`, `seal-proc`, `seal-traced`, `seal-perf`, `seal-hibernate-host`, `seal-hibernate-unread`, `seal-power-mor`, `seal-power-mor-unread` (§10c), `seal-hibernate` | PG6, at run, before the program's first instruction | the step, on fd 2, and an exit code per cause |
+| `seal-window`, `seal-provenance`, `seal-group`, `seal-dumpable`, `seal-userns`, `seal-userns-unread`, `seal-proc`, `seal-traced`, `seal-perf`, `seal-hibernate-host`, `seal-hibernate-unread`, `seal-power-mor`, `seal-power-mor-autodetect`, `seal-power-mor-unlocked`, `seal-power-mor-unread` (§10c), `seal-hibernate` | PG6, at run, before the program's first instruction | the step, on fd 2, and an exit code per cause |
 | `launch-open`, `launch-provenance`, `launch-exec` | PG8 (b), at run, before the image's `execve` | the cause, on fd 2, and an exit code per cause |
 
 ### 5e. Decisions
@@ -1409,33 +1409,86 @@ No route passing exits `seal-hibernate-unread` when any route answered
 *unread*, else `seal-hibernate-host`. An *unread* route never refuses a host
 another route passes.
 
-**3c, the firmware memory-overwrite request in force.** Unless
-`unannounced-power` is admitted. The seal opens
-`/sys/firmware/efi/efivars/MemoryOverwriteRequestControl-e20939be-32d4-41be-a150-897f85d49829`,
-the variable of the TCG Platform Reset Attack Mitigation specification, which
-the firmware creates (EDK2 `MdePkg/Include/Guid/MemoryOverwriteControl.h:6-8`,
-`:18-21`; v6.12 `drivers/firmware/efi/libstub/tpm.c:17-21`; both read, pin
-owed). efivarfs serves a 4-byte attribute word, then the data
-(`fs/efivarfs/file.c:100-102`), at mode 0644 (`fs/efivarfs/super.c:232`), and
-slows a reader without `CAP_SYS_ADMIN` by sleeping, never refusing it
-(`file.c:76-77`). The route passes on exactly 5 bytes whose fifth has bit 0,
-`ClearMemory`, set (`MemoryOverwriteControl.h:36`); bit 4,
-`DisableAutoDetect` (`:42`), is not read. `ENOENT` (no such variable, a host
-booted without EFI, or efivarfs not mounted there), a 0-byte read (an
-uncommitted variable, `file.c:81-86`) and bit 0 clear exit `seal-power-mor`;
-any other open error, or a length other than 0 or 5, exits
-`seal-power-mor-unread`. The whole GUID is read: the lock variable sits
-under another (`MemoryOverwriteRequestControlLock-bb983ccf-…`, probe m5), and
-a name under a wrong GUID fails `ENOENT`, which refuses.
+**3c, the firmware memory-overwrite request in force and locked.** Unless
+`unannounced-power` is admitted. The seal reads two variables of the TCG
+Platform Reset Attack Mitigation specification, which the firmware creates
+(EDK2MORCTLH:8): the request,
+`/sys/firmware/efi/efivars/MemoryOverwriteRequestControl-e20939be-32d4-41be-a150-897f85d49829`
+(EDK2MORCTLH:20), and its lock,
+`MemoryOverwriteRequestControlLock-bb983ccf-151d-40e1-a07b-4a17be168292`.
+efivarfs serves a 4-byte attribute word, then the data (LXEFIVARFILEC:100,
+`:102`), at mode 0644 (LXEFIVARSUPERC:232), and slows every reader but global
+uid 0 by sleeping, never refusing it (LXEFIVARFILEC:76, LXKUSERC:115, `:223`).
+The step passes only when both read exactly 5 bytes, the request's fifth byte
+has bit 0, `ClearMemory`, and bit 4, `DisableAutoDetect`, set
+(EDK2MORCTLH:36, `:42`), and the lock's fifth byte is 1 or 2, locked without
+or with a key. That is the state Windows leaves under BitLocker, `0x11`
+locked (MSMORLOCK2:15): bit 0 asks the firmware to clear RAM at the next
+boot (TCGPRAMS110:273); bit 4 forbids it to drop the request on a clean
+shutdown it detects (TCGPRAMS110:243), which some firmware detects at ACPI
+`_PTS` (MSSECUREMOR:50) and which v6.12 runs on every `kernel_restart`
+(LXACPISLEEPC:1120, LXKREBOOTC:278); the lock makes both variables read-only
+until the next boot (TCGPRAMS110:301), so neither root nor anything else can
+clear the request after step 3c passes. Bit 0 set alone, the kernel stub's
+`0x01` (LXEFISTUBTPMC:31), leaves both of those doors open, and refuses.
 
-The bit is set at boot by the kernel's EFI stub under
-`CONFIG_RESET_ATTACK_MITIGATION` where the firmware holds the variable
-(`tpm.c:29-46`; `drivers/firmware/efi/Kconfig:176-187`, which asks userland to
-clear it at a clean shutdown once secrets are gone), or by root through
-efivarfs. It is the one readout not fixed for the boot: root may clear it
-after step 3c, inside rung 1's trust in root
-(`docs/definitions/trust-boundary.md:123-129`), and a clean shutdown clears
-it after the close `LE98` announces.
+The answers, closed: the request `ENOENT` or 0 bytes (no EFI, no efivarfs at
+that path, a firmware without the variable, or an uncommitted variable,
+LXEFIVARFILEC:82) or bit 0 clear exits `seal-power-mor`; bit 0 set and bit 4
+clear exits `seal-power-mor-autodetect`; the request at both bits and the
+lock `ENOENT`, 0 bytes or reading 0 exits `seal-power-mor-unlocked`; any
+other open error on either, a length other than 0 or 5, or a lock byte above
+2 exits `seal-power-mor-unread`. Telling an unmounted efivarfs from a
+firmware without the variable takes `fstatfs`, a crossing the seal does not
+hold; both refuse, and the fd-2 line names both. The whole GUID is read: a
+name under a wrong GUID fails `ENOENT`, which refuses.
+
+**The seal reads and never writes.** Making the host pass is a root act once
+per boot, before any sealed program starts: the request is non-volatile and
+the lock lasts one boot (TCGPRAMS110:301). The seal does not take it on, for
+three reasons. It runs at the invoking user's uid behind a set-group-id
+launcher (PG8) and has given up the group by step 0c, so on the hosts it is
+built for it holds none of what the write needs: efivarfs marks every
+variable outside its short removable list immutable (LXEFIVARSUPERC:220;
+v6.12 `fs/efivarfs/inode.c:33`, `vars.c:169-185`, the list naming neither), clearing
+that flag takes `CAP_LINUX_IMMUTABLE` in the initial namespace
+(v6.12 `fs/ioctl.c:595-597`), the file is root's at 0644, and the mount may be
+read-only (probe m7). The write is four host mutations (the flag cleared, the
+request written, the lock written, the flag restored), and a process killed
+between them leaves the host changed and part done, which `:821` forbids a
+checker that is meant to leave nothing behind. And it keeps step 3c the same
+kind of step as 3b, which reads `nohibernate` and lockdown and never sets
+them. The setter writes, with plain `open`, `ioctl(FS_IOC_SETFLAGS)` and
+`write`, no C library: the request as `07 00 00 00 11` (attributes
+`NON_VOLATILE | BOOTSERVICE_ACCESS | RUNTIME_ACCESS` little-endian, then the
+byte; efivarfs takes the first 4 bytes as attributes and the rest as data,
+LXEFIVARFILEC:22-35), then the lock as `07 00 00 00 01`, restores the flag,
+and reads both back. It is not this element's: the per-boot root step is
+owed as a row of the install's arc beside `ownership-and-trust/O15` (§10e).
+
+**What it costs.** Once a host is set, every reboot wipes RAM before the
+next OS starts, for as long as the request stays set: the lock forbids
+clearing it during the boot it was set in, and nothing clears it at a clean
+shutdown, since bit 4 is the order not to (§10e). The wipe's length is the
+firmware's and was not measured; Microsoft calls the always-wipe state a
+performance penalty (MSMORLOCK2:15). A host whose kernel carries
+`CONFIG_RESET_ATTACK_MITIGATION` rewrites `0x01` at each boot
+(LXEFISTUBTPMC:31), and the setter then rewrites `0x11` and locks.
+
+**What root can still do, with the request at `0x11` and locked.** Clear it,
+no: the firmware refuses both variables until the next reset (TCGPRAMS110:301;
+read from the specification, not measured, since no probe writes a real
+variable). `reboot(2)`, a reset button, a watchdog, an emergency restart and a
+power loss followed by a boot on the same host all reach a firmware that
+clears RAM first. Left to root: `kexec`, which skips the firmware and carries
+RAM into the next kernel, open to `CAP_SYS_BOOT` unless `kexec_load_disabled`
+is set (v6.12 `kernel/kexec_core.c:969`), measured set on shredtower (probe m7) and default
+clear; a live read of RAM while the program runs, a module or `/dev/mem`
+outside lockdown, measured `[none]` on shredtower (probe m5); a forged
+readout through the mount namespace, as for step 3b. Outside software: a
+firmware that ignores the request (`KC95`) and RAM moved to another machine
+(MFCOLDBOOT:15). Each is a rung-1 limit at root or the hardware, stated in
+§10f.
 
 ### 10b. The admissions
 
@@ -1457,8 +1510,10 @@ holds over four atoms: each skips steps of its own and none implies another.
 |---|---|---|
 | `seal-hibernate-host` | 3b | every route read cleanly and none shows hibernation ruled out |
 | `seal-hibernate-unread` | 3b | no route passed and at least one was unread |
-| `seal-power-mor` | 3c | the variable absent, empty, or `ClearMemory` clear |
-| `seal-power-mor-unread` | 3c | the variable present and unreadable, or malformed |
+| `seal-power-mor` | 3c | the request absent, empty, or `ClearMemory` clear |
+| `seal-power-mor-autodetect` | 3c | `ClearMemory` set and `DisableAutoDetect` clear, the stub's `0x01` |
+| `seal-power-mor-unlocked` | 3c | the request at both bits and the lock absent, empty or 0 |
+| `seal-power-mor-unread` | 3c | either variable present and unreadable, or malformed, or the lock above 2 |
 
 Each takes its own code under Shard 7's rule; the fd-2 line names the step
 and, for 3b, each route's answer. `seal-hibernate` stays step 4's.
@@ -1472,9 +1527,11 @@ opened closed by the exit. Each readout's answers are closed: *unread*
 refuses as surely as *no*, a step never falls through (PG6), and one route's
 error never becomes another's pass. A partial read refuses: a cell
 `/proc/cmdline` fills, a variable of the wrong length. Nothing read lapses to
-an unsafe value while the process runs, the overwrite bit under root's hand
-excepted (§10a): lockdown only rises, `nohibernate` has no run-time writer,
-the configuration is compiled (FD-225 §3).
+an unsafe value while the process runs: lockdown only rises, `nohibernate`
+has no run-time writer, the configuration is compiled (FD-225 §3), and the
+locked request cannot be written until the next reset (TCGPRAMS110:301). The
+seal writes no host state (§10a), so a seal killed at any point leaves the
+host as it found it.
 
 ### 10e. The boundary with `LE98`
 
@@ -1482,8 +1539,15 @@ the configuration is compiled (FD-225 §3).
 read from host state before the program starts: the vocabulary (both atoms,
 their parse, the meet, the four `seal-entry` constants), step 3b, which
 refuses hibernation by every path, logind's and root's alike, and step 3c,
-which refuses a host where a warm reset leaves RAM to the next boot.
-`LE98`'s element holds the transitions inside the boot: seal step 5 after
+which refuses a host where a warm reset leaves RAM to the next boot unless
+the request is set, autodetect forbidden and the lock engaged. Setting and
+locking it is a root act once per boot, before any sealed program starts,
+and belongs to neither element: it is owed as a row of the install's arc
+beside `ownership-and-trust/O15`. Clearing the request at a close is not
+built in either: under the lock no write takes until the next reset, and a
+clear by one sealed program would drop the request under another still
+running; MOR lock version 2's keyed unlock (MSMORLOCK2:17) has the same
+second fault. `LE98`'s element holds the transitions inside the boot: seal step 5 after
 step 4, the warden, the delay inhibitor, notice, close and acknowledgement,
 the boottime detector, and the `login1` requirement at its step 5e
 (`seal-power-none`), reading the `unannounced-power` constant `seal-entry`
@@ -1499,14 +1563,15 @@ powered RAM, readable by root or a physical read, both rung-1 limits
 | path | rung 1, canonical | under a declaration |
 |---|---|---|
 | a hibernation by any path, one already past its check when step 4 runs included | refused: step 3b runs the image only where hibernation cannot run for the boot, else `seal-hibernate-host` or `seal-hibernate-unread`. Root can forge each readout through the mount namespace, inside rung 1 (FD-225's bears-on paragraph); an admitted namespace owner can too | `hibernation`: the window FD-223 §3 names, admitted |
-| a warm reset with no close (`reboot(2)` by root, a reset button, a watchdog), the next boot reading RAM | refused: step 3c, unless the firmware is asked to clear RAM. A firmware that ignores the request is `KC95`'s; root clearing the bit after step 3c is root's | `unannounced-power`: admitted |
+| a warm reset with no close (`reboot(2)` by root on a firmware that autodetects at `_PTS` included, a reset button, a watchdog, an emergency restart), the next boot reading RAM | refused: step 3c runs the image only where the request reads `0x11` and is locked, so every such reset reaches a firmware asked to clear RAM, and nothing can clear the request before it (§10a). A firmware that ignores the request is `KC95`'s; `kexec`, which skips the firmware, is root's at rung 1, closed where `kexec_load_disabled` is set (shredtower, probe m7); RAM moved to another machine is physical | `unannounced-power`: admitted |
 | a power transition inside the boot | `LE98` | `unannounced-power` widens `LE98`'s step 5e |
 
 ### 10g. The gate, rows added to §6
 
 Every executed row's mount namespace carries passing readouts by default: a
 tmpfs over `/sys/power` holding only `state`, and a tmpfs over
-`/sys/firmware/efi/efivars` holding the variable at `07 00 00 00 01`. Probe
+`/sys/firmware/efi/efivars` holding the request at `07 00 00 00 11` and the
+lock at `07 00 00 00 01`. Probe
 m5 measured both forgeries take and the unforged gate host refusing at both
 steps, so without them X1 to X15 would read the two refusals.
 
@@ -1525,11 +1590,16 @@ steps, so without them X1 to X15 would read the two refusals.
 - **H5**, unread: `/sys/power` empty, `/proc/cmdline` at mode 000 and no
   securityfs exits `seal-hibernate-unread`; the same with a readable
   `nohibernate` runs.
-- **M1**: the variable at `07 00 00 00 00`, absent, empty, or only under
-  another GUID, each exits `seal-power-mor`; the `(admit unannounced-power)`
-  build runs at `00`.
-- **M2**: the variable at `07 00 00 00 11` runs; at 4 bytes, or mode 000,
-  exits `seal-power-mor-unread`.
+- **M1**: the request at `07 00 00 00 00`, at `10`, absent, empty, or only
+  under another GUID, each exits `seal-power-mor`; the `(admit
+  unannounced-power)` build runs at `00` with no lock.
+- **M2**: the request at 4 bytes, or mode 000, exits `seal-power-mor-unread`;
+  so does the lock at 4 bytes, mode 000, or reading 3.
+- **M3**: the request at `07 00 00 00 01`, the lock at 1, exits
+  `seal-power-mor-autodetect`.
+- **M4**: the request at `11` with the lock absent, empty, or reading 0, each
+  exits `seal-power-mor-unlocked`; the request at `11` or `13` with the lock
+  at 2 runs.
 - **R2**: on the unforged host, the canonical build's exit and its line's
   per-route answers equal `observe.py host`'s, an independent reader of the
   same files.
@@ -1542,12 +1612,13 @@ route (i) passing a `disk` that reads `[disabled]` (H2); route (ii) without
 the `--` stop, splitting inside quotes, or matching a prefix (H3, one each);
 route (iii) without the `lsm` test (H4); an unread route counted as a pass
 (H5) and as *no* (H5's cause); the bit test dropped (M1); an unread variable
-counted as set (M2); the two new `seal-entry` constants swapped (H1's and
-M1's admission legs).
+counted as set (M2); the `DisableAutoDetect` test dropped (M3); the lock
+read dropped, and a lock of 0 counted as engaged (M4, one each); the two new
+`seal-entry` constants swapped (H1's and M1's admission legs).
 
-**Size.** `nb-seal` about 110 lines more (the tokenizer 45, the lockdown and
-`lsm` parse 30, route (i) 10, step 3c 25); the gate about 160 more (the
-forging front end and fixtures 90, rows 70); the parse and meet two arms.
+**Size.** `nb-seal` about 125 lines more (the tokenizer 45, the lockdown and
+`lsm` parse 30, route (i) 10, step 3c 40 with the lock read); the gate about 160 more (the
+forging front end and fixtures 90, rows 80); the parse and meet two arms.
 
 ### 10h. Prior art, probe, owed research
 
@@ -1556,14 +1627,12 @@ published secret holder that refuses a hibernating host: BitLocker, FileVault
 and systemd-homed protect the image and authenticate at resume. FD-257 pins
 logind's mediation, `LE98`'s. The overwrite request's precedent is the
 kernel's `CONFIG_RESET_ATTACK_MITIGATION` and the TCG specification it
-implements; whether published secret holders set or require the bit was not
-searched. Owed, one `FD` row: v6.12 `lib/cmdline.c`, `kernel/params.c`,
-`init/main.c`, `kernel/power/Kconfig`, `fs/efivarfs/file.c` and `super.c`,
-`drivers/firmware/efi/libstub/tpm.c` and `drivers/firmware/efi/Kconfig`,
-EDK2's `MemoryOverwriteControl.h` at `edk2-stable202411`, the TCG Platform
-Reset Attack Mitigation specification, and the published holders' use of
-the bit; the first nine read here at HTTP 200 and archived in
-`records/probes/session-5ac3cc62-le58-rv.tar.xz`, unpinned.
+implements. The owed `FD` row is FD-260 (`records/findings.md:7110`): it
+pins the v6.12 sources, EDK2 and the specification, and finds Windows the
+one published holder that sets the request, at `0x11` under its lock, before
+BitLocker's keys reach memory (MSBLCOUNTER:758, MSMORLOCK2:15); no Linux
+userland sets or clears it. Step 3c requires the Windows state and leaves
+the setting to root.
 
 **Probe m5**, on shredtower through `tools/contain/remote.sh` (kernel 7.3.5,
 an unprivileged user inside `contain.sh`'s user namespace, rc 0, 8 MB peak
@@ -1577,7 +1646,25 @@ cost `:803` and `LE98` question 9 stated. In a private mount namespace a
 tmpfs over `/sys/power` hid `disk`, and a bind over `/proc/cmdline`, a tmpfs
 over securityfs and one over efivarfs each took, the outer view unchanged.
 
-**Next step.** `E360`'s SPEC carries these steps and rows (its §8); a
-bounded `pipeline-audit` at SPEC level of those parts.
+**Probe m7**, on shredtower through `tools/contain/remote.sh -m 64 -t 60`
+(kernel 7.3.5, rc 0, 4 MB peak under 64), read-only: the request and the
+lock each read `07 00 00 00 00` at 0644, both flagged immutable by
+`lsattr`; efivarfs mounted with its superblock read-only;
+`CONFIG_RESET_ATTACK_MITIGATION` not set and `CONFIG_KEXEC=y` in
+`/proc/config.gz`; `kexec_load_disabled` 1. No variable was written.
+Script, log and the v6.12 sources read in
+`records/probes/session-5ac3cc62-le58-3c.tar.xz`. The canonical refuses
+shredtower at 3c with `seal-power-mor`, as before.
 
-⚑ *2026-11-23: FD-260 (`records/findings.md:7110`) corrects two readings and owes a revisit of step 3c: the efivarfs read throttle exempts uid 0, not `CAP_SYS_ADMIN`; and with DisableAutoDetect clear (the stub writes 0x01) firmware may clear the overwrite request on a clean shutdown at ACPI `_PTS`, which v6.12 runs on every `kernel_restart`, so root's `reboot(2)` can skip the RAM wipe. A reading of "set" is therefore not enough: step 3c's revisit decides whether the seal itself sets and locks the request with DisableAutoDetect (as BitLocker does at 0x11) where the host permits, refusing where it cannot, under `:821`.*
+⚑ *2026-11-23, `revisit` against FD-260 (`records/findings.md:7110`;
+`records/lowering-and-emit.md` LE-54): step 3c passed on bit 0 of the
+request alone, bit 4 unread, and §10a said the throttle spared a reader with
+`CAP_SYS_ADMIN`; §10f counted root's `reboot(2)` as refused. Measured: with
+bit 4 clear a firmware may drop the request at `_PTS`, which v6.12 runs on
+every restart, and the throttle spares global uid 0. Step 3c now requires the
+request at bits 0 and 4 and the lock engaged, reads only, and names two more
+causes; the per-boot setter is root's, owed beside `O15`.*
+
+**Next step.** `E360`'s SPEC carries the step 3c rule and rows (its §8 and
+§10); a bounded `pipeline-audit` at SPEC level of those parts, its Phase 158
+FLAG left as it stands; the per-boot setter's row opened beside `O15`.

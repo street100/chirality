@@ -241,3 +241,11 @@ before it is work.
 **What would unblock the build.** A ruling that lifts the 2026-08-31 deferral.
 Until then the honest state of all fourteen rows is deferred, and a row whose
 work is half-built says so in its `what` cell.
+
+## Roster, row added 2026-11-23
+
+Registered by the lowering-and-emit session from `E360`'s step 3c revisit (record LE-54), for this lane to take beside `O15`.
+
+| row | what | group | kind | origin | req | state | element |
+|---|---|---|---|---|---|---|---|
+| `ownership-and-trust/O18` | the root install step sets the firmware memory-overwrite request with autodetect forbidden (`0x11`, as BitLocker does) and locks it through the TCG lock variable on every boot, so `E360`'s step 3c, which only reads (the seal runs at the user's uid and the variable is immutable without `CAP_LINUX_IMMUTABLE`), finds a host it can accept without `(admit unannounced-power)`; a write cut off partway leaves the prior state (`records/author-calls.md:821`). Sources pinned at `records/probes/session-5ac3cc62-le58-3c.tar.xz`, FD row owed | install | port | new | 7 | open | `unminted` |
