@@ -1343,3 +1343,5 @@ FOUND beyond R5 and the parts named.
 
 **Next step.** Minted `E360`. `python3 tools/pack/pack.py E360 --spec --start`, a
 `design-to-spec` run on the minted element.
+
+⚑ *2026-11-22: question 25 ruled by the author: (b) full-featured, the host power handling pluggable (`records/author-calls.md:803`). The canonical refuses a host that can hibernate, `(admit hibernation)` the opt-in; the power negotiation seam is `lowering-and-emit/LE98`. A revisit of this design against the ruling is owed.*
