@@ -3,8 +3,8 @@ element: E244
 slug: keyed-duplex-lake-keyak-motorist
 title: "**The keyed duplex: Lake Keyak, Motorist over Keccak-p[1600, 12] at c = 256 and one piston, as published, the stack's one keyed mode**"
 design: arcs/parts/crypto-primitives-K19.md
-status: audited
-updated: 2026-10-15
+status: draft
+updated: 2026-11-22
 ---
 
 # E244 SPEC: **The keyed duplex: Lake Keyak, Motorist over Keccak-p[1600, 12] at c = 256 and one piston, as published, the stack's one keyed mode**
@@ -34,7 +34,7 @@ sentence or cell names another file; a `PIN:LINE` reads `.planning/sources/PIN.t
   flag and a forget flag.
   `lib/crypto/keyak.chiral`, `(module crypto/keyak (cat A) (alt upper))`, holds
   the entries over it: `start`, `wrap`, `unwrap`, `end`, `seal`, `open`, `tag`,
-  `keystream`, `wrap-key`, `name`, `seal-committed` and `open-committed`. Phase
+  `keystream`, `wrap-key`, `name`, `seal-committed` and `open-committed`. ⚑ *2026-11-22, CP-88 (§9): the module also holds the output type `DuplexOut`, its send exit `duplex-out-wire`, its receive exit `wire-duplex-out`, the compare `duplex-out-eq` and the guarantee line `keyak-guar`; the core holds `keyak-core-guar`. `start` keeps its name and `end` waits on §9's FLAG A; read the list alone until this line.* Phase
   48's native judge `prog/gate-keyak.chiral`, fed by the front end
   `tools/test/keyak.sh`, runs gate rows 1 to 15 of the design, row 16a once
   F2 is answered, and the per-block rows R5a, R5p and R5a-map, and every mutant they
@@ -46,7 +46,7 @@ sentence or cell names another file; a `PIN:LINE` reads `.planning/sources/PIN.t
 - **Non-goals:** Ocean and Lunar Keyak (`records/author-calls.md:725`); the
   multi-stream form (`crypto-primitives/K14`); the keyed snapshot
   (`crypto-primitives/K44`, Q15 at `:259`); the constant-time compare's form
-  (`crypto-primitives/K54`, Q18 at `:262`); a second representation (Q21 at
+  (`crypto-primitives/K54`, Q18 at `:262`) ⚑ *below source alone since 2026-11-22: the compare over two outputs reads every byte and tests once in source, this element's (§9, row 19)*; a second representation (Q21 at
   `:265`); the once-per-call copy under requirement 5, left open at
   `records/author-calls.md:715`; KEYAKUNIT's `NONCE_200` tag (`:114`), outside
   Q4's bound (`:337`).
@@ -59,13 +59,13 @@ sentence or cell names another file; a `PIN:LINE` reads `.planning/sources/PIN.t
 | the byte layer | "E206's byte layer" (`:360`) | the lane load and read are E206's step 1, inside the sponge's module (`docs/elements/specs/E206-keccak-sponge-SPEC.md:74`, `:143`), and E206 is `blocked` (`:6`, `:99-104`). The load needs `bits->i64` and `i64->bits`, E245's views at 64 (`docs/elements/specs/E245-spelled-width-family-bits-n-SPEC.md:161`), and E245 leaves byte order at a load or store to `crypto-primitives/K67` (`:40`). `K67` is the lane load's roster row: *"First consumer"* E206's byte layer, *"then every module that absorbs bytes into the state"*, `open`, `unminted` (`docs/arcs/crypto-primitives-arc.md:1345`), placed beneath the permutation beside `K2` (`:1371-1372`) | constrains: the core imports the load and read from `K67`'s home and E244 does not rely on E206's step 1 for them; step 1 waits on `K67` designed, minted and built. Whether `K67` carries the whole state load or the lane word alone, with E205's `St` holding the lane order, is `K67`'s design to settle; a second copy in this module is two statements of one mapping ⚑ *2026-10-14, CP-57: the map from the state's 200 bytes to its 25 lanes is roster row `crypto-primitives/K73` (`docs/arcs/crypto-primitives-arc.md:1435`, `open`), over `K67`'s `load-le 64` and `store-le 64`; steps 1 and 2 wait on it beside `K67`* ⚑ *2026-10-15, CP-64: `K73` is minted `E251` and its SPEC audited (`docs/elements/specs/E251-keccak-state-map-keccak-f-SPEC.md:18`); `K67` is `E250`, `K74` is `E252`. The core imports `crypto/keccak-state` and reaches its `KeccakSt` through `E251`'s four defs alone, `ks-xor-in`, `ks-xor-byte`, `ks-out` and `ks-out-xor`, each entering through `E252`'s `range-guard`; it calls no `load-le` or `store-le` of its own and cases no lane. §7 maps each Piston operation onto them. Step 1 waits on `E251` in place of `K67`'s lane load* |
 | the session's linearity | carrier `:675`, PRB-113 open; row 8 convicts nothing until it closes (`:336`, `:249`) | PRB-113 is FIXED by E242 (`records/lenses/problems.md:1588-1597`; `docs/elements/catalog.md:673`, phase 45 at `tools/test/run-tests.sh:400`): a data type with a quantity-1 field is linear at load | agrees, and moves row 8's ω mutant forward: it runs at step 1 |
 | the session's constructors | kept in the module (`:249`) | GAP-28 stands, rostered as `enforcement/N54` (`records/lenses/gaps.md:394`; `docs/arcs/enforcement-arc.md:608`) | constrains: a caller building a session is the tree's convention until `N54` lands; row 8's third clause waits with it |
-| the core's reach | entries and "a judge under `lib/evidence/`" (`:248`) | a native judge never imports the module it judges (`docs/arcs/parts/enforcement-N10.md:222`; `prog/gate-shamir.chiral:17`); the gate's fixture does (`tools/test/samples/e220_shamir_fixture.chiral:34-35`) | constrains: the gate's caller of the core is its fixture root under `tools/test/samples/`, and the allowed set of rows 16 and 16a reads so. FLAG 1 |
+| the core's reach | entries and "a judge under `lib/evidence/`" (`:248`) | a native judge never imports the module it judges (`docs/arcs/parts/enforcement-N10.md:222`; `prog/gate-shamir.chiral:17`); the gate's fixture does (`tools/test/samples/e220_shamir_fixture.chiral:34-35`) | constrains: the gate's caller of the core is its fixture root under `tools/test/samples/`, and the allowed set of rows 16 and 16a reads so. FLAG 1 ⚑ *2026-11-22, CP-88: every root loads as `<root>`, so the core's importer list (`enforcement/N91`) never admits a root; the fixture's core calls sit in a keyed fixture module under `tools/test/samples/e244/` that the fixture roots import and the list names, and the allowed set of rows 16 and 16a is that module, `crypto/keyak` and the core's own extents (§9)* |
 | row 16a's census | `E219`'s form at phase 44 (`:248`, `:787-797`) | `ur-census` reads crypto extents and the arc's ports alone (`lib/evidence/user-refusal.chiral:57-58`, `:175`) against an allowed set by prefix (`:45-49`); `evidence/blob-owner` gives each symbol's owner over the whole blob (`:7-11`) | constrains: row 16a is a census of every extent, in this gate's judge over `evidence/blob-owner`. E219's module is unchanged |
 | requirement 5 | not in the row's `req` (`2, 8`) | `records/author-calls.md:715` holds every kernel a target links to zero allocation per added block under both survivors (a) and (g). The counter exists (`lib/ports/process.port:36`). The prelude holds no indexed byte write (grep for `bset`, `bput`, `bytes-set`, `bmake` over `lib/prelude/`, 2026-10-14) | constrains: R5a measures the absorb loop at an output of fixed length; R5b, the plaintext loop with the output's own bytes outside, waits on the output's form (`crypto-primitives/K57`, `K58`, from `memory-discipline/M4`). ⚑ *2026-10-15, CP-64: R5a's 0 has two accounts beside the core's, E205's permutation and `E251`'s constructions, 208 B a `KeccakSt` (`docs/elements/specs/E251-keccak-state-map-keccak-f-SPEC.md:30`, `:125`); the zero is the cell remedy's, `emitted-speed/X1` to `X3`, under `crypto-primitives/K20`'s law (§7, §8; read "`crypto-primitives/K20`'s" until the re-audit)* |
-| the labels | E207's `DuplexUse` with `x-seal` at `TagLen` and a `d-commit` arm (`:253`, `:366`) | E207's SPEC is `audited`, unbuilt, its step 1 waiting on nothing (`docs/elements/specs/E207-domain-separator-SPEC.md:119`); its gate is the shell form (`:64`) that `records/author-calls.md:698` retires; the two arm changes are an owed revisit | constrains: steps 3 and 4 wait on E207 built with that revisit |
-| the length and the index | E212's `TagLen` and site table, E214's `KeyIx` (`:261`) | both minted and `design` in the ledger (`docs/elements/ledger.md:483`, `:485`), with no SPEC under `docs/elements/specs/` | constrains: steps 3 and 4 wait on both built |
+| the labels | E207's `DuplexUse` with `x-seal` at `TagLen` and a `d-commit` arm (`:253`, `:366`) | E207's SPEC is `audited`, unbuilt, its step 1 waiting on nothing (`docs/elements/specs/E207-domain-separator-SPEC.md:119`); its gate is the shell form (`:64`) that `records/author-calls.md:698` retires; the two arm changes are an owed revisit | constrains: steps 3 and 4 wait on E207 built with that revisit ⚑ *2026-11-22, CP-83, CP-88: the revisit landed and the SPEC was re-audited (`docs/elements/specs/E207-domain-separator-SPEC.md:6`): `x-seal (tlen TagLen)` and `d-commit` in `DeriveUse` at `0x45` (`:97-98`), twelve arms and sixteen strings; step 1 waits on no element and on the order holding the crypto lane (`:119`). Steps 3 to 5 wait on E207 built; read "with that revisit" until this line* |
+| the length and the index | E212's `TagLen` and site table, E214's `KeyIx` (`:261`) | both minted and `design` in the ledger (`docs/elements/ledger.md:483`, `:485`), with no SPEC under `docs/elements/specs/` | constrains: steps 3 and 4 wait on both built ⚑ *2026-11-22, CP-88: both SPECs are audited (`docs/elements/specs/E212-output-length-security-parameter-every-SPEC.md`, `docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md`). E212's steps 2 to 4 wait on this SPEC's steps 3 and 4, so step 3 waits on E212 step 1 alone, the table and the floor; it waits on E214 steps 1 and 2, the key, its reader, `Wire`, the guarantee sum and `with-root` (§9)* |
 | the token | `K30`'s linear token (`:254`) | `crypto-primitives/K30` is `designed`, `unminted` (`docs/arcs/crypto-primitives-arc.md:231`); `records/author-calls.md:682` and `:683` are now `ruled` | constrains: step 4 waits on K30's mint and build |
-| the duplex sites | `:696` open (Q19 at `:263`) | `records/author-calls.md:696` is `ruled` 2026-10-14: the duplex at every 8 B site, the lock seal, the vault at rest and every other 16 B site | agrees: the module is the same either way, as Q19 says |
+| the duplex sites | `:696` open (Q19 at `:263`) | `records/author-calls.md:696` is `ruled` 2026-10-14: the duplex at every 8 B site, the lock seal, the vault at rest and every other 16 B site ⚑ *2026-11-22, CP-88: every other but the parcel's payload sealed end to end, which the row gives the ChaCha20-Poly1305 pair (`K58`); the duplex carries the parcel's 8 B per-hop check alone (`docs/banks/wire.md` Shard 7)* | agrees: the module is the same either way, as Q19 says |
 | the build rule | outside the compiler's closure | `chirality_blob_file "lib:prog" prog/compiler.prog \| grep -c '(module crypto/'` prints 0 (probe, `e244-spec/`, 2026-10-14) | agrees: no generations owed; each step re-runs the count |
 | the gate floor | E208's native judge (`:346`) | E205's form: front end builds, judge observes (`docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:130-134`); mutants by `edit` over a scratch `lib/` (`tools/test/gate-judge.sh:45-54`) under `JB_LIB` (`:96`) and `CHIRALITY_NO_CACHE=1` (`bin/chirality-resolve.sh:81`); an unchanged or empty mutant reads red (`prog/gate-shamir.chiral:641`), a survivor reads red (`:649`) | agrees |
 | the phase | none | phase 45 is the last committed below 50 (`tools/test/run-tests.sh:400`); 46 is E243's, written at `:401` in the working tree and uncommitted; 47 is E245's (`docs/elements/specs/E245-spelled-width-family-bits-n-SPEC.md:293`), 49 E247's (`docs/elements/specs/E247-bits-n-familys-lowering-width-SPEC.md:148`), 50 E248's, registered by `7c3b9a76`; E248's SPEC records 48 as this SPEC's (`docs/elements/specs/E248-pin-reader-sha-256-that-SPEC.md:62`), and no other file claims it (grep, audit 2026-10-14) | agrees: 48, its line placed between 47 and 49 |
@@ -176,9 +176,9 @@ through `gj-write-path` (`lib/evidence/gate-judge.chiral:375`).
 - **Change:** N built as `enc(u) ‖ v` over E207's `enc-duplex` (P3). `tag`
   under `x-tag t` at E212's `TagLen`, and `name` under `x-name` at 16 B with
   N `enc(x-name)` alone (Q7, Q8 at `:251-252`), each with no token, each
-  output indexed under E214's key term and its label (Q17). The start-tag and
+  output indexed under E214's key term and its label (Q17) ⚑ *2026-11-22, CP-88: as `(DuplexOut i u)`, `name`'s output `(DuplexOut i x-name)`; the two exits, the 16 B floor, check 8 and the compare land here (§9)*. The start-tag and
   forget flags passed false.
-- **Gate rows:** 10 at `tag`'s framing; 2 at these two entries; 6, moved
+- **Gate rows:** 10 at `tag`'s framing; 2 at these two entries; 17, 18 and 19 (§9, ⚑ *added 2026-11-22, CP-88*); 6, moved
   here from step 1. Row 6 runs at the core: the fixture builds two Ns under
   one value and two labels through this module's framing def, starts two core
   sessions on them, and compares their first keystream blocks; its mutant puts
@@ -190,7 +190,7 @@ through `gj-write-path` (`lib/evidence/gate-judge.chiral:375`).
   so its red set is row 2 and every row the fixture prints, pinned whole.
 - **Size:** M, about 50 module lines and 90 gate lines.
 - **Waits on:** step 1; E207 built with its revisit (`x-seal` at `TagLen`,
-  the `d-commit` arm); E212 and E214, each owing its SPEC and build.
+  the `d-commit` arm); E212 and E214, each owing its SPEC and build. ⚑ *2026-11-22, CP-88: step 1; E207 built, its revisit landed (CP-83); E212 step 1 built, the table and the floor, since E212's steps 2 to 4 wait on this SPEC's steps 3 and 4 and a wait on E212 whole is a cycle; E214 steps 1 and 2 built, and through step 2 `E216`'s `Node` (§9).*
 
 ### Step 4: the token entries. Waits on step 3, K30, and `records/author-calls.md:738`
 - **Target:** `lib/crypto/keyak.chiral`; the fixture and judge.
@@ -218,13 +218,13 @@ through `gj-write-path` (`lib/evidence/gate-judge.chiral:375`).
 - **Gate rows:** 12, 13 and 14, with their mutants (`:340-342`).
 - **Size:** S, about 30 module lines and 80 gate lines.
 - **Waits on:** step 4; E206 step 5's `derive`, behind E206's refusal on GAP-28
-  (`enforcement/N54`) and PRB-112 (`enforcement/N53`); E207's `d-commit` arm.
+  (`enforcement/N54`) and PRB-112 (`enforcement/N53`); E207's `d-commit` arm. ⚑ *2026-11-22, CP-87, CP-88: E206's SPEC reads `draft`, refusal 1 discharged by `E242` and refusal 2 a named wait on `N53` (`E331`), `N54` and `N91`; `d-commit` is in E207's step 1. This step also waits on the clash of top-level names with E206 (§9): E206 renaming its `start`, and the answer to FLAG A on `end`.*
 
 ### Step 6: row 16a, the census. Waits on step 1, and is held for F2
 - **Target:** `prog/gate-keyak.chiral` and the front end only.
 - **Change:** over each live root's resolved blob, every extent whose key is
   outside `crypto/keyak-core` itself, `crypto/keyak` and the E244 fixture
-  roots (the base fixture and its variants), and that references a
+  roots (the base fixture and its variants) ⚑ *read since 2026-11-22 (CP-88, §9): the keyed fixture module under `tools/test/samples/e244/`, never a root, since every root is `<root>`; the positive half below reads the same*, and that references a
   symbol `evidence/blob-owner` assigns to `crypto/keyak-core`, is a refusal
   naming module, symbol and owner. The roots are the ones E219's front end
   enumerates (`tools/test/user-refusal.sh:11-13`, `:62`). **This row is the session's
@@ -248,12 +248,12 @@ through `gj-write-path` (`lib/evidence/gate-judge.chiral:375`).
 ### Step 7: row 16, the load-time boundary. Waits on N53, N54 and the importer refusal
 - **Target:** the front end and judge only.
 - **Change:** a product module importing or naming `crypto/keyak-core` fails
-  to load, its diagnostic named; the fixture roots and `crypto/keyak` load.
+  to load, its diagnostic named; the fixture roots and `crypto/keyak` load. ⚑ *2026-11-22, CP-88: in `E206` check 7e's form, three negatives and two twins (§9); read "the fixture roots" as the keyed fixture module the list names.*
 - **Gate rows:** 16 (`:344`); row 8's third clause, a session built outside
   `crypto/keyak-core` fails to load.
 - **Size:** S, about 40 gate lines.
 - **Waits on:** `enforcement/N53`, `enforcement/N54`, and the importer refusal
-  no row holds (§5).
+  no row holds (§5). ⚑ *2026-11-22: the importer refusal is `enforcement/N91` (`docs/arcs/enforcement-arc.md:1698`, `open`, no design), E244 named a consumer.*
 
 ## 4. Conformance gate
 
@@ -274,7 +274,7 @@ through `gj-write-path` (`lib/evidence/gate-judge.chiral:375`).
 | 13, a flipped block refuses by name | 5 | the block's check skipped |
 | 14, another key refuses at the commitment | 5 | the block computed without the key |
 | 15, T(0) checked at start | 1 | the compare skipped; the compare left to the first unwrap |
-| 16, the load-time boundary | 7 | a product module calling the core loads |
+| 16, the load-time boundary | 7 | a product module calling the core loads ⚑ *rows 16 in 7e's form and 17 to 19 are §9's table, 2026-11-22* |
 | 16a, the census (F2, the session's reading), held for F2 | 6 | M16a, the judge copy with the owner test removed, which passes a product module calling the core; red at 16a alone |
 | R5a, zero per added absorbed block; red on E205's and `E251`'s accounts until `emitted-speed/X1` to `X3`, counted in `K20`'s form once `K20` lands, its residue, the core's own, gating at exactly 0 (§7). ⚑ *Read "zero per added absorbed block" alone until 2026-10-15, CP-64; read "red until `K20`" and "gating at 0" until the re-audit (§8)* | 1 | a `bcat` per block in the Inject loop, red at the residue |
 | R5p, E205's permutation alone at N and 2N calls | 1 | none: an attribution row naming R5a's owner, declared with no mutant and its reason stated (`records/author-calls.md:550`) |
@@ -315,15 +315,15 @@ outside the tree.
   and read ..., `crypto-primitives/K67` (`docs/arcs/crypto-primitives-arc.md:1345`), `open`" until 2026-10-15, CP-64.*
 - **Needed and unrostered:**
   - the importer refusal for `crypto/keyak-core`, which `crypto-primitives/K72`
-    owes for `records/author-calls.md:674`'s inverse module too
+    owes for `records/author-calls.md:674`'s inverse module too ⚑ *rostered 2026-11-22 as `enforcement/N91`, E244 a consumer*
     (`docs/arcs/crypto-primitives-arc.md:1407`);
   - the local XKCP build at `a41913e` behind row 9 (step 2).
 - **Owed revisits** (from the design, `:366`): E207 for `x-seal`'s `TagLen` and
-  the `d-commit` arm; E212's site row; `K23` for P3; `K36` (E214) for the
+  the `d-commit` arm; E212's site row ⚑ *both done 2026-11-22, CP-83 and CP-81*; `K23` for P3; `K36` (E214) for the
   commitment's released output; `key-custody/KC14` for the lock sites; the
   catalog row at `docs/elements/catalog.md:675` (`:806-809`).
 - **Follow-on:** E205, E206, E207, E212, E214, E245, E247, E248, E250, E251, E252;
-  `crypto-primitives/K20`, `K30`; `emitted-speed/X1` to `X3`; `enforcement/N53`, `N54`. ⚑ *Read "`K67`" for E250 to E252 until 2026-10-15; `emitted-speed/X1` to `X3` added at the re-audit (§8).*
+  `crypto-primitives/K20`, `K30`; `emitted-speed/X1` to `X3`; `enforcement/N53`, `N54`; ⚑ *added 2026-11-22: `enforcement/N91`, `E216`, `crypto-primitives/K6`.* ⚑ *Read "`K67`" for E250 to E252 until 2026-10-15; `emitted-speed/X1` to `X3` added at the re-audit (§8).*
 - **Prior art:** Motorist's start as XKCP builds it (KEYAKMOTOR:688-703);
   SUPERCOP's flags (KEYAKSUPENC:31-33); KEYAKGEN's global tag (FD-132,
   `records/findings.md:4358`); T(0) (FD-133, `:4391`); the census form, the
@@ -677,3 +677,232 @@ query ran, since the pins in the tree settled every fork this audit met.
   the last tag's ℓ (KEYAKV2:416; KEYAKMOTOR:351), not at byte 0.
 - `K20`'s design: name E244's R5a, R5p and R5a-map, and `E251`'s G9, as
   consumers of its law.
+
+## 9. Revisit against the pre-implement wave, 2026-11-22
+
+`revisit`, one trigger: the wave that amended or audited every element this
+SPEC touches, carried by `records/crypto-primitives.md` CP-80 to CP-87 (`:733`
+to `:802`) and recorded as CP-88. **Verdict: AMEND.** Shape A, P3 and K-com
+stand. The keyed name joins step 3 with its exits, its floor, its check and
+its compare; the waits narrow; one name moves on the sponge's side and one is
+left for the author. Status `draft` until a bounded SPEC re-audit of this
+section and the ⚑ lines it names. Lines 1 to 679 keep their numbers.
+
+**Probes,** `bin/chirality run` at `f8f7df57`, sources in the session
+scratchpad's `E244-revisit/`. `w1`, a receive exit generic in a label it takes
+at run time, `(=> (0 i KeyIx) (w u DU) Bytes (Maybe (Ct i u)))`, reading the
+length from `u`: 16 B at `x-name` accepted and 3 B refused, exit 115. `w2`, its
+result at `x-tag` handed where `x-name` is required: `load: type mismatch`.
+`w3`, the same over a `DuplexUse` with `TagLen`-bearing arms and a `Wire`
+record: 16 B at `x-tag t128` accepted, 8 B refused, exit 66. `w4`, its result
+at `x-tag t64` where `x-tag t128` is required: `load: type mismatch`. This is
+the probe `K5`'s revisit dropped (`docs/arcs/parts/crypto-primitives-K5.md:462`).
+
+### 1. The keyed name is this element's (CP-86)
+
+`(KName i)` and `kname-of` are gone; the keyed 16 B name is `name` under
+`x-name` (`docs/arcs/parts/crypto-primitives-K5.md:412-434`, `:456-465`,
+re-audited PASS at `:518`). Step 3 builds, in `crypto/keyak`:
+
+- **The output type.** `(data DuplexOut ((i KeyIx) (u DuplexUse)) (duplex-out
+  (ob Bytes)))`, its constructor kept in N54's form. Every entry's output is
+  one: `name`'s is `(DuplexOut i x-name)`, `tag`'s `(DuplexOut i (x-tag t))`,
+  `seal`'s `(DuplexOut i (x-seal t))`, `keystream`'s `(DuplexOut i
+  x-keystream)`, `wrap-key`'s `(DuplexOut i x-wrap)` (`K19` Q17, `:261`;
+  `K36` Q2). `name : (-> (0 i KeyIx) (=> (Key i) Bytes (DuplexOut i
+  x-name)))`; `tag` takes its `TagLen` at run time, `(w t TagLen)`, the form
+  `w1` runs, since the core needs τ. This is the type `E217`'s row 4 spells
+  (`docs/elements/specs/E217-mark-values-name-at-ruled-SPEC.md:221-225`,
+  `:253`).
+- **The send exit.** `duplex-out-wire : (-> (0 i KeyIx) (0 u DuplexUse) (=>
+  (DuplexOut i u) Wire))`, total.
+- **The receive exit.** `wire-duplex-out : (=> (0 i KeyIx) (w u DuplexUse) Wire
+  (Maybe (DuplexOut i u)))`. An erased `u` cannot be read, and an exit per
+  concrete label breaks `E214`'s one pair per extent
+  (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:274-275`),
+  so the exit takes the label the receiving code names at run time, and the
+  result's index is that same binder (`w1` to `w4`). One total `case` on `u`
+  gives the length rule: `x-tag t` and `x-name`, exactly `duplex-bits u / 8`
+  (8 or 16, and 16); `x-wrap`, exactly 32 B of key and its 16 B tag, plus 16
+  B when `records/author-calls.md:738`'s constant puts T(0) on the seals;
+  `x-seal t`, at least τ/8, plus τ/8 under that constant, the committed
+  opener refusing below its 32 B block on its own; `x-keystream`, every length
+  refused. The last is this SPEC's reading for the re-audit: no consumer
+  receives a keystream (`K19` Q16, Q20 run it in program), and a received one
+  is bytes no recompute or tag checks.
+- **The compare.** `duplex-out-eq : (-> (0 i KeyIx) (0 u DuplexUse) (=>
+  (DuplexOut i u) (DuplexOut i u) Bool))`: lengths compared first, being
+  public, then one fold over every byte, XORs ORed into an accumulator tested
+  once at the end, `tag-eq`'s construction (`lib/crypto/poly1305.chiral:230-239`),
+  under its own name, since `crypto/keyak` imports no other primitive. A plain
+  compare leaks, by timing, the keyed name of content an outsider chooses
+  (`docs/banks/attack-position.md:519`), which `records/author-calls.md:638`
+  rules out. Below source it is `K54`'s. `SN32`'s keyed check composes it.
+
+**Gate rows, step 3:**
+
+| row | check | mutant, red set |
+|---|---|---|
+| 17, `K5`'s check 3b widened to every arm | the receive exit at `x-name` refuses 15, 17 and 24 B and accepts 16; at `x-tag t64` refuses 7 and 9 and accepts 8; at `x-tag t128` refuses 15 and 17 and accepts 16; at `x-wrap` accepts 48 alone (64 under `:738` (a)); at `x-seal t64` refuses 7 and accepts 8 and 40; at `x-keystream` refuses 0 and 16 | M17a, the length test dropped, the exit reading any length: red {17}. M17b, the length read at `x-name` whatever `u`: red {17} |
+| 18, `K5`'s check 8 | under one key and one value, `name` differs from the first 16 B of `tag` at `x-tag t128` | M18, `name`'s framing handed `x-tag t128` in place of `x-name`: red {18}, pinned whole as measured |
+| 19, the compare | `duplex-out-eq` returns true on two equal names and false on names differing at byte 0, at byte 15, and in length; a census over the resolved blob (`evidence/blob-owner`) that its fold tests the accumulator once, after the last byte, the grant row's form (`docs/banks/attack-position.md:519`) | M19, a fold returning false at the first differing byte: red {19}, its census half |
+
+The step's size grows by about 40 module lines and 120 gate lines.
+
+### 2. A name defined in two modules (CP-87)
+
+`E206`'s product module defines `start` and `end`
+(`docs/elements/specs/E206-keccak-sponge-SPEC.md:436-449`), and so does
+`crypto/keyak`; two modules defining one name fail at the label stage
+(`lib/lowering/compile-emit.chiral:465`; probe at `dc4504ae`), and step 5
+imports `E206` into `crypto/keyak`. `records/author-calls.md:121` (ruled)
+bars a name carrying its module, so `keyak-start` or `sponge-start` is no
+answer.
+
+- **`start`: the sponge renames.** The published construction fixes the
+  keyed side's: Motorist's interface is StartEngine (KEYAKV2:675, its small
+  capitals extracted as `S E`; Wrap at `:682` as `W`), *"To
+  start a session, Motorist takes as input a string that must be secret"*
+  (KEYAKV2:173), and `start` is that call (`K19.md:248`). The sponge's
+  published steps are Initialization, the absorbing phase and the squeezing
+  phase (KECCAKSUM:206-216), none called a start; its `start`,
+  which absorbs the use label into the root, is the tree's own word. `E206`'s
+  SPEC renames its `start` under rules 1 and 5 of `:121`, the spelling its
+  own; `E217` and `K50` call `digest` and are untouched.
+- **`end`: FLAG A.** Neither construction names an end: Motorist's interface
+  is StartEngine and Wrap (KEYAKV2:675, :682), the sponge's
+  initialization, absorbing and squeezing (KECCAKSUM:206-216). Each `end` consumes its module's linear state, so rule 1 reads the
+  same for both, and neither side's callers can be counted with neither built.
+  The rules do not tell the sides apart, and this SPEC does not pick.
+- **Not this element's:** `finish` against `lib/surface/data.chiral:168` is
+  `E206`'s alone. `wrap` is also defined at `lib/lowering/x64/mach.chiral:410`,
+  inside the compiler's closure, where no `crypto/` module sits (§2, `:69`);
+  the two meet only in a blob holding both, and by the published-name rule
+  Motorist's Wrap (KEYAKV2:682) keeps its name.
+
+Step 4 lands `start` as written. Step 5 waits on `E206`'s rename and on FLAG A.
+
+### 3. The wait cycle with `E212` (CP-81)
+
+`E212`'s steps 2 to 4 wait on this SPEC's steps 3 and 4
+(`docs/elements/specs/E212-output-length-security-parameter-every-SPEC.md:142`,
+`:156`, `:169`, `:183-186`). What step 3 needs of `E212` is the table and the
+floor, its step 1 (`:102-140`), which waits on `E207` alone. `:192-193` now
+wait on `E212` step 1. `E212`'s `x-seal` rows stay in its step 4, behind this
+SPEC's step 4 (`seal`), `crypto-primitives/K30` and `records/author-calls.md:738`
+(`unreviewed`).
+
+### 4. The domain separator (CP-83)
+
+`E207`'s SPEC reads `audited` (`:6`): `x-seal (tlen TagLen)`, `d-commit` in
+`DeriveUse` at `0x45`, twelve arms and sixteen strings (`:97-98`); its step 1
+waits on no element and on the order holding the crypto lane (`:119`), which
+`:65`'s paraphrase now carries. Step 4's seals run under `x-seal t`, and
+`wrap-key` under `x-wrap` at 128. Step 5's `derive(d-commit, K, enc(u) ‖ v)`
+reads `DeriveUse` 69 at 256 bits, 32 B (`:213`), the arm's one consumer.
+
+### 5. The key index (CP-82)
+
+`crypto/keyak` and `crypto/keyak-core` against `E214`'s rules:
+
+- **Indices.** Every `crypto/keyak` output is `(DuplexOut i u)` (item 1). The
+  session record over the core's carries `(… i u)` as `K19:149` writes it, and
+  it has no exit: the pair is per extent, over `DuplexOut`, and a session
+  never leaves.
+- **Guarantee lines.** Each module imports `crypto/keyguar` and holds exactly
+  one `(List KeyGuar)` def, named in `E214` step 4's form
+  (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:244-245`):
+  `keyak-guar`, the four arms `g-brand g-path g-label g-tag`, as `E214`'s C1
+  fixture prints for a keyed module (`:283-284`); `keyak-core-guar`, `g-tag`
+  alone, since a key enters the core as bytes and its one refusal is the tag's.
+  `keyak-core-guar` lands at step 1, `keyak-guar` at step 3.
+- **One exit pair.** `crypto/keyak` declares an indexed output and holds one
+  send and one receive exit (item 1). The core declares no indexed type and
+  holds none.
+- **The key's one reader.** `crypto/keyak` reads `(Key i)` through `key-bytes`
+  alone and hands the bytes to the core; it cases no `Key`.
+- **Openers.** `unwrap`, `open` and `open-committed` return plaintext with a
+  `(DuplexOut i u)` or the session at the same `i` in the domain, the
+  admitted case (`:311-316`).
+- **What the census does not see.** The core's start takes a raw key as
+  `Bytes`, which no census rule reads as naming a key (C5's class, `:287-288`).
+  Its reach is `N91`'s and row 16a's (item 6).
+- **Owed to `E214`,** a consumer condition for its step 5: the receive exit's
+  result is `(Maybe (DuplexOut i u))` and its domain holds a run-time
+  `DuplexUse`, so "`Wire` to an indexed output" (`:274-276`) must read through
+  `Maybe`. C6's tree row gains `crypto/keyak` (four arms, two exits) and
+  `crypto/keyak-core` (`g-tag`) in whichever commit lands second.
+
+### 6. Named importers (`enforcement/N91`)
+
+`crypto/keyak-core`'s importer list holds `crypto/keyak` and one keyed
+fixture module under `tools/test/samples/e244/`, never `<root>`: every root
+loads as `<root>` (`docs/arcs/enforcement-arc.md:1698`; `E206` SPEC
+`:304-318`), so a list admitting the fixture roots admits every product root.
+The fixture roots import that module and call the core only through it, so
+no root extent references a core-owned name; module mutants that edit the
+fixture edit the module's scratch copy. The front end resolves it with the
+samples directory on the search path, `chirality_blob_file "<mods>:lib:prog"`
+(CP-80's rerun). Whether that key can be claimed from a product source's own
+search path is `N91`'s design, as `E206` records. Unlike `E206`, no outside
+gate needs the core: every vector row runs in this gate.
+
+Step 7's rows take `E206` check 7e's form: a product module importing
+`crypto/keyak-core` is refused at load; one naming a core def without
+importing it is refused (`N53`, `E331`); a root outside the fixture importing
+the core is refused. Positive twins: `crypto/keyak` and the keyed fixture
+module load. Mutants: the list widened to every module, under which the first
+loads; the list admitting `<root>`, under which the third loads. Row 16a's
+allowed set is the core's own extents, `crypto/keyak` and the keyed fixture
+module.
+
+### 7. The parcel seal's owner
+
+`records/author-calls.md:696` (ruled), `docs/banks/wire.md` Shard 7 and
+`shrednet/SN30` give the parcel's end-to-end seal to the ChaCha20-Poly1305
+pair and its 8 B per-hop check to the duplex. No line here claims the
+end-to-end site; `:68`'s paraphrase read "every other 16 B site" without the
+exception and now names it.
+
+### 8. Older items owed on this SPEC
+
+- **`K6`'s three labels on `name`'s framing**, a tokenless entry: still owed
+  to `K6`'s mint; `K6` is `designed`, unminted, behind
+  `records/author-calls.md:693` (`unreviewed`).
+- **Row 16a** stays held for F2 (design `:787-793`). F2 has no row in
+  `records/author-calls.md`.
+- **The start tag**, step 4's constant and rows 3 and 4's `:738` (a) changes:
+  still owed to `records/author-calls.md:738` (`unreviewed`).
+- **The `HXXKCP` and `KEYAKMOTOR` cites:** still owed. The re-pointing is
+  `docs/decisions/decision-xkcp-source-reads.md` §7 item 2, a trigger of its
+  own, "each owner's file by its own run", and this run takes one trigger.
+  Its lines here: to `KEYAKV2` or `XKCPSNPDOC` restatements, `:124`, `:126`,
+  `:327`, `:457`, `:484`-`:486`, `:493`, `:495`, `:497`-`:499`, `:564`,
+  `:588`, `:590`, `:593`, `:595`, `:677` (§5's first table there);
+  implementation-only, for the Tier O run or withdrawal, `:491`, `:492`,
+  `:494`, `:496`, `:506`, `:582`, `:585`, `:666`; provenance, `:411`, `:567`.
+
+### FLAGs
+
+- **FLAG A (author tier), verbatim:** *"`crypto/keyak` (E244) and
+  `crypto/keccak-sponge` (E206) both define a top-level `end`, each consuming
+  its module's linear state, and two modules sharing a name fail at the label
+  stage when one blob holds both, which E244's committing pair forces. Neither
+  published construction names an end, `:121` bars a module name in the def,
+  and neither side is built, so no rule separates them. Which module renames
+  `end`?"*
+
+**Prior art.** Motorist's interface names (KEYAKV2:675, :682) and the keyed
+name as the duplex's PRF use (FD-99, `records/findings.md:3695`). The
+compare's path rule is ct-verif's (FD-88, `records/findings.md:3486`,
+AUCTVERIF:48). A function whose result type names its own run-time argument
+is the dependent-function form, here measured by `w1` to `w4`; no `FD` row
+pins a published library's typed wire exit, and no query ran.
+
+**Owed outside this file.** A bounded SPEC re-audit of §9 and the ⚑ lines at
+`:6-7`, `:37`, `:49`, `:62`, `:65`, `:66`, `:68`, `:179`, `:181`, `:193`,
+`:221`, `:227`, `:251`, `:256`, `:277`, `:318`, `:322`, `:326`. `E206`'s SPEC:
+the `start` rename, and step 5's wait on FLAG A. `E214`'s SPEC: the
+receive-exit reading through `Maybe` and C6's two rows. `E217`'s SPEC: row 4
+spells `(DuplexOut i x-name)`. F2's row in `records/author-calls.md`. `K19`
+Q4 (`:248`): the importer list read as never `<root>`.
