@@ -5,7 +5,7 @@ title: the audit record's chain. **The problem**: `key-custody/KC74` holds an ap
 kind: primitive
 origin: new
 req: 2, 8; reads 6
-status: draft
+status: audited
 needs-author: []
 updated: 2026-11-22
 ---
@@ -344,10 +344,10 @@ step and the aggregate, which shrinks the size estimate. ⚑ *2026-11-22: N1 rul
   another element.
 - **Band:** `UNASSIGNED`. The arc holds no reserved block, so the mint takes
   the next free number tree-wide.
-- **Catalog row:**
-  `| E<NN> | **The audit record's chain: a captor of the record's holder can neither read, rewrite nor cut off any entry sealed before the capture without the record failing to verify, and a head held outside it catches a whole record replaced or forked.** Each entry i is sealed by the 12-round duplex under K_i with (record, i, link_{i-1}) in its context and a 16-byte tag; link_i is SHAKE256 of g-log-link, i, link_{i-1} and the sealed entry, read to 64 bytes; K_i, M_i and A_{i+1} are three d-log derivations from A_i at 24 rounds, with A_i erased after each step, every entry in the canonical profile; the mac t_i under M_i is folded into a 16-byte aggregate by SHAKE256 and never stored. verify from A_1 returns intact, broken at i, short of head or fork at i; extends checks a record against a head (n, link_n) with no key. Named limits: entries after capture, total deletion and a fresh genesis, a restored device image, and erasure on storage. | primitive | OURS | Not built | Schneier and Kelsey, SCHNEIERKELSEY99 steps 1-8; Ma and Tsudik FssAgg, MATSUDIK08 §4; RFC 9162 §2.1 for the head; FD-108 | SH |`
-- **Ledger row:**
-  `| E<NN> | audit-chain | design | the audit record's chain: entry frame, g-log-link, d-log step of seal, mac and next, the unkept-tag aggregate, the head and extends, verify to intact, broken, short or fork; the key-step period a parameter | E206, E207, E212, E214, E216, K19, K30, E219 | SH |`
+- **Catalog row:** ⚑ *DESIGN re-audit 2026-11-22: restated in place from §7 item 6 with every mark at `:598` and §10's, since `pack.py --mint` executes the first two `E<NN>` rows of this section and would otherwise mint the rows written before N1 ruled*
+  `| E<NN> | **The audit record's chain: a captor of the record's holder can neither read, rewrite nor cut off any entry sealed before the capture without the record failing a keyed verify, and a head held outside it catches a whole record replaced, rolled back or forked.** The record's secret is E216's Ratchet, started by derive-ratchet from the ceremony's root under d-log lk-start with the record's identity as context and stepped once per entry in the canonical profile by ratchet with an empty context; each step's Node derives K_i and M_i under d-log lk-seal and lk-mac. Entry i is sealed by E244's seal under K_i at x-seal t128 with (record, i, link_{i-1}) as metadata; link_i is E206's digest under g-log-link over i, link_{i-1} and the sealed entry, 64 bytes; t_i is E244's tag under M_i over i and link_i, folded by digest under g-log-agg into a 16-byte aggregate and never stored. The writer's state crosses custody sealed beside n, link_n and the aggregate. The store is the record's 8-byte identity, then one frame per entry, a 2-byte little-endian length of at least the seal's minimum plus one and at most 4096 and the sealed entry, with no position, link or tag stored; the sealed state is 128 bytes and a head 80, both fixed. One total scan, log-scan, reads the store under an exact or a lower bound on n, with nine named refusals before any key, two in the keyed pass and three for the fixed layouts; the writer appends each frame before it replaces the sealed state, so a tail past the sealed n is reported with the record through n checked and is never read as an entry; one module writes and reads every layout. verify, inside a ceremony, returns intact, broken at i, short of head or fork at i; extends checks a record against a head (rid, n, link_n) with no key. Named limits: entries after capture, total deletion and a fresh genesis, a rollback of record and state together, an older sealed state still readable, the ceremony's root reopened, the parent's bytes in memory until custody's shred, the step's keys and the unkept tags in memory until wiped, and the state written before its frame on a power loss until a sync crossing lowers. | primitive | OURS | Not built | Schneier and Kelsey, SCHNEIERKELSEY99 steps 1-8; Ma and Tsudik FssAgg, MATSUDIK08 §4; Abdalla and Bellare's serial generator, FARFREKEY §1; RFC 9162 §2.1 for the head; FD-108 | SH |`
+- **Ledger row:** ⚑ *DESIGN re-audit 2026-11-22: restated in place from §7 item 6 with the mark at `:600`, as the catalog row above*
+  `| E<NN> | audit-chain | design | the audit record's chain: the store's header and entry frame with one width table, log-frame-put and log-scan with LogRefusal's eleven arms, the fixed sealed state and head with three, g-log-link and g-log-agg, d-log's three keys over E216's Ratchet, the unkept-tag aggregate, the sealed writer state with its position, replaced only after its frame lands, the head and extends, verify to intact, broken, short or fork; the key-step period a parameter | E84, E206, E207, E212, E214, E216, E242, E244, K30, E219 | SH |`
 - **Size:**
   - `lib/crypto/record.chiral`, about 90 lines: the head, the step secret and
     the entry records at about 20, `append` at about 25, `verify` and
@@ -578,7 +578,7 @@ fifth. Shape B stands. Five details move.
    - **One write per step, whole or absent.** Entry, `μ` and sealed state
      land together, or a crash leaves the state ahead of the record. No sync
      crossing lowers today (`records/author-calls.md:682`), so this is a
-     named limit until one does.
+     named limit until one does. ⚑ *DESIGN re-audit 2026-11-22: the order is fixed, the frame first and the sealed state after it, so a crash leaves the store ahead of the state and never behind it, and the sealed `n` tells a crash from a cut (§10, finding 1). The limit narrows to a power loss that persists the state before the frame, which only a sync crossing orders.*
    - **An older sealed state is the flash-erasure limit, sharpened.** Each
      step's sealed state replaces the last. An older one still readable on
      storage, opened with the custody key that sealed it, reopens the chain
@@ -595,9 +595,9 @@ fifth. Shape B stands. Five details move.
 
 6. **The mint packet, restated.** §6's rows read:
 
-   `| E<NN> | **The audit record's chain: a captor of the record's holder can neither read, rewrite nor cut off any entry sealed before the capture without the record failing a keyed verify, and a head held outside it catches a whole record replaced, rolled back or forked.** The record's secret is E216's Ratchet, started by derive-ratchet from the ceremony's root under d-log lk-start and stepped once per entry in the canonical profile by ratchet with an empty context; each step's Node derives K_i and M_i under d-log lk-seal and lk-mac. Entry i is sealed by E244's seal under K_i at x-seal t128 with (record, i, link_{i-1}) as metadata; link_i is E206's digest under g-log-link over i, link_{i-1} and the sealed entry, 64 bytes; t_i is E244's tag under M_i over i and link_i, folded by digest under g-log-agg into a 16-byte aggregate and never stored. The writer's state crosses custody sealed beside n, link_n and the aggregate. verify, inside a ceremony, returns intact, broken at i, short of head or fork at i; extends checks a record against a head (n, link_n) with no key. Named limits: entries after capture, total deletion and a fresh genesis, a rollback of record and state together, an older sealed state still readable, the ceremony's root reopened, and the parent's bytes in memory until custody's shred. | primitive | OURS | Not built | Schneier and Kelsey, SCHNEIERKELSEY99 steps 1-8; Ma and Tsudik FssAgg, MATSUDIK08 §4; Abdalla and Bellare's serial generator, FARFREKEY §1; RFC 9162 §2.1 for the head; FD-108 | SH |` ⚑ *DESIGN audit 2026-11-22: "started by derive-ratchet from the ceremony's root under d-log lk-start" reads "with the record's identity as context"; "Named limits" adds "the step's keys and the unkept tags in memory until wiped" (item 2's memory row).* ⚑ *2026-11-22, §9: after "The writer's state crosses custody sealed beside n, link_n and the aggregate." the row reads "The store is the record's 8-byte identity, then one frame per entry, a 2-byte little-endian length of at least the seal's minimum plus one and at most 4096 and the sealed entry, with no position, link or tag stored; the sealed state is 128 bytes and a head 80, both fixed. One total scan, log-scan, reads the store under an exact or a lower bound on n before any key, with eleven named refusals and three for the fixed layouts; one module writes and reads every layout."*
+   `| E<NN> | **The audit record's chain: a captor of the record's holder can neither read, rewrite nor cut off any entry sealed before the capture without the record failing a keyed verify, and a head held outside it catches a whole record replaced, rolled back or forked.** The record's secret is E216's Ratchet, started by derive-ratchet from the ceremony's root under d-log lk-start and stepped once per entry in the canonical profile by ratchet with an empty context; each step's Node derives K_i and M_i under d-log lk-seal and lk-mac. Entry i is sealed by E244's seal under K_i at x-seal t128 with (record, i, link_{i-1}) as metadata; link_i is E206's digest under g-log-link over i, link_{i-1} and the sealed entry, 64 bytes; t_i is E244's tag under M_i over i and link_i, folded by digest under g-log-agg into a 16-byte aggregate and never stored. The writer's state crosses custody sealed beside n, link_n and the aggregate. verify, inside a ceremony, returns intact, broken at i, short of head or fork at i; extends checks a record against a head (n, link_n) with no key. Named limits: entries after capture, total deletion and a fresh genesis, a rollback of record and state together, an older sealed state still readable, the ceremony's root reopened, and the parent's bytes in memory until custody's shred. | primitive | OURS | Not built | Schneier and Kelsey, SCHNEIERKELSEY99 steps 1-8; Ma and Tsudik FssAgg, MATSUDIK08 §4; Abdalla and Bellare's serial generator, FARFREKEY §1; RFC 9162 §2.1 for the head; FD-108 | SH |` ⚑ *DESIGN audit 2026-11-22: "started by derive-ratchet from the ceremony's root under d-log lk-start" reads "with the record's identity as context"; "Named limits" adds "the step's keys and the unkept tags in memory until wiped" (item 2's memory row).* ⚑ *2026-11-22, §9: after "The writer's state crosses custody sealed beside n, link_n and the aggregate." the row reads "The store is the record's 8-byte identity, then one frame per entry, a 2-byte little-endian length of at least the seal's minimum plus one and at most 4096 and the sealed entry, with no position, link or tag stored; the sealed state is 128 bytes and a head 80, both fixed. One total scan, log-scan, reads the store under an exact or a lower bound on n before any key, with eleven named refusals and three for the fixed layouts; one module writes and reads every layout."* ⚑ *DESIGN re-audit 2026-11-22: two of the eleven are the keyed pass's (`lr-seal`, `lr-agg`), so "before any key" holds for nine; the row also gains the write order and the tail past n (§10, finding 1). The row as it mints, with every mark applied, is `:348`.*
 
-   `| E<NN> | audit-chain | design | the audit record's chain: entry frame, g-log-link and g-log-agg, d-log's three keys over E216's Ratchet, the unkept-tag aggregate, the sealed writer state with its position, the head and extends, verify to intact, broken, short or fork; the key-step period a parameter | E206, E207, E212, E214, E216, E242, E244, K30, E219 | SH |` ⚑ *2026-11-22, §9: "entry frame" reads "the store's header and entry frame with one width table, log-frame-put and log-scan with LogRefusal's eleven arms, the fixed sealed state and head with three"; the dependency cell gains E84, the builder the writer appends through.*
+   `| E<NN> | audit-chain | design | the audit record's chain: entry frame, g-log-link and g-log-agg, d-log's three keys over E216's Ratchet, the unkept-tag aggregate, the sealed writer state with its position, the head and extends, verify to intact, broken, short or fork; the key-step period a parameter | E206, E207, E212, E214, E216, E242, E244, K30, E219 | SH |` ⚑ *2026-11-22, §9: "entry frame" reads "the store's header and entry frame with one width table, log-frame-put and log-scan with LogRefusal's eleven arms, the fixed sealed state and head with three"; the dependency cell gains E84, the builder the writer appends through.* ⚑ *DESIGN re-audit 2026-11-22: the row as it mints is `:350`.*
 
    - **Size.** `lib/crypto/record.chiral` stays about 90 lines, the step
      secret's record now `E216`'s. `E207` gains three arms and one field sum,
@@ -917,7 +917,7 @@ returns `LogScan`. The bound is `(lb-exact n)`, from a sealed state, for the
 writer's reopen and for the keyed verify, or `(lb-from n)`, from a held head,
 for `extends`. The result is `(ls-frames spans)`, one `(offset, blen)` pair
 per frame into the held store, or `(ls-refused at why)` with `why` an arm of
-`LogRefusal`. The scan copies no body. `log-fix-read` reads the sealed state
+`LogRefusal`. ⚑ *DESIGN re-audit 2026-11-22: `ls-refused` also carries the spans judged whole before `at`, so a caller holds frames 1 to n of a store whose tail past n was refused without a second reader of the layout (§10, finding 1).* The scan copies no body. `log-fix-read` reads the sealed state
 and the head and refuses by `FixRefusal`.
 
 | refusal | at | when | verdict (§5 question 4) |
@@ -942,7 +942,7 @@ Fourteen refusals: eleven in `LogRefusal`, three in `FixRefusal`. A
 record broke; every arm names public structure.
 
 **The order.** Each stage runs only when the one before it passed, except
-where stage C says otherwise.
+where stage C says otherwise. ⚑ *DESIGN re-audit 2026-11-22: two more exceptions. Stage B runs whenever stage A judged frames 1 to the bound's n whole, whatever it refused past n; stage C, in a ceremony, runs over every frame stage A judged whole up to n, whatever A or B refused. The least position wins, and at one position a keyed refusal before a keyless one. A refusal past n then reads that the record through n passed every stage that ran (§10, finding 1).*
 
 - **Stage A, structural, keyless.** It reads the 8 B header and one 2 B
   length per frame, and no body byte.
@@ -972,7 +972,7 @@ ceremony's verify alone.
 
 **What the attacker's bytes reach before a key, and what that costs.** The
 header compare, one length per frame and the digest over every frame. Stage A
-spends one 2 B read and at most four compares per frame. Stage B's digest
+spends one 2 B read and at most four compares per frame ⚑ *re-audit: six, step 3's end test and five tests, the count against n under `lb-exact` among them*. Stage B's digest
 absorbs the 4 B label, `left-encode(k)` of at most 9 B, the 64 B link and
 `blen` bytes at SHAKE256's rate of 136 B (the 200 B state less capacity 512,
 `records/author-calls.md:670`). That is at most 31 permutation calls for a
@@ -1034,11 +1034,11 @@ every class. CWE lines are `CVCWECSV`'s.
 | 17 | integer overflow in offset arithmetic | 190 (`:165`) | construction: §9.2's arithmetic, subtractions on checked operands and the one sum formed after its bound, at any length below 2^63; no product of n and a width is formed |
 | 18 | wrong byte order | 198 (`:173`) | gate: little-endian by §9.1, fixed by golden files with an asymmetric value in every multi-byte field (`blen` 258, `rid` and `n` with eight distinct bytes); a big-endian mutant |
 | 19 | trailing bytes after the last frame | 349 (`:307`) | construction: the walk must end exactly at the store's end. Trailing bytes are read as frame n + 1 and refused by its own test, or as `lr-extra` when they form a whole frame; gate: one byte and one whole frame past frame n |
-| 20 | two readers of one layout disagree: the writer and the verifier, or the verifier and a second reader | 436 (`:376`), 115 (`:98`) | construction: one module writes and reads every layout from one width table (§9.2), and nothing derived is stored, so no reader can trust a stored copy another recomputes. A second reader is `KC82`'s step 2 or a T1 copy compare, and each calls `log-scan`; a whole-copy byte compare needs no parse. Gate: a census over the resolved blob, `E244` row 19's form (`docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:780`), naming each def outside `crypto/record` that reads the store's bytes with `bget`, `unpack-u16` or `unpack-u32`, red on any. The census reads the blob because `PRB-236`'s split came from a grep and a parser reading one text differently (`records/lenses/problems.md:3128`). Construction once `enforcement/N54` keeps the store type's constructor |
+| 20 | two readers of one layout disagree: the writer and the verifier, or the verifier and a second reader | 436 (`:376`), 115 (`:98`) | construction: one module writes and reads every layout from one width table (§9.2), and nothing derived is stored, so no reader can trust a stored copy another recomputes. A second reader is `KC82`'s step 2 or a T1 copy compare, and each calls `log-scan`; a whole-copy byte compare needs no parse. Gate: a census over the resolved blob, `E244` row 19's form (`docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:780`), naming each def outside `crypto/record` that reads the store's bytes with `bget`, `unpack-u16` or `unpack-u32`, red on any. The census reads the blob because `PRB-236`'s split came from a grep and a parser reading one text differently (`records/lenses/problems.md:3128`). Construction once `enforcement/N54` keeps the store type's constructor ⚑ *re-audit: "each def that reads the store's bytes" names a data flow no census over a blob can follow while the store is plain `Bytes`. The decidable form: the store is `crypto/record`'s one-field type, entered from storage's bytes with no parse and left by one byte exit, and the census names every def outside `crypto/record` that cases its constructor or calls that exit, red on any caller off a list the SPEC fixes (the holder's write to storage)* |
 | 21 | authenticity not verified | 345 (`:303`), 347 (`:305`) | construction for C's past and H's edits under the keyed verify: stage C's seals and `μ_n`. Stages A and B authenticate nothing alone; stage B's compare holds against H only through the custody-sealed `link_n` or a held head. Limits as §7's table states them (`docs/arcs/parts/crypto-primitives-K63.md:619-633`) |
 | 22 | a frame read at a weaker form than written | 757 (`:610`) | construction: no form byte exists, and the step period is the verifier's profile; a verifier at Shape A's setting against a stepped record fails its seals, and no byte moves a verifier to a weaker setting |
 | 23 | frames replayed from an older copy of the store | 294 (`:254`) | limit: the rollback rows of §7 and §8 (`docs/arcs/parts/crypto-primitives-K63.md:623-624`, `:772-773`); the frame adds no position of its own, so an older copy is a valid prefix |
-| 24 | decode cost driven by the writer: many small frames | 400 (`:345`), 1050 (`:724`) | construction: per frame one 2 B read, four compares and one permutation call per 19 B stored at worst (§9.2), with no allocation chosen by content in stage A; under `lb-exact` at most n + 1 frames. Limit under `lb-from`: linear in the store, whose size is `KC74`'s (`:633`) |
+| 24 | decode cost driven by the writer: many small frames | 400 (`:345`), 1050 (`:724`) | construction: per frame one 2 B read, four compares ⚑ *re-audit: six, as §9.2's mark* and one permutation call per 19 B stored at worst (§9.2), with no allocation chosen by content in stage A; under `lb-exact` at most n + 1 frames. Limit under `lb-from`: linear in the store, whose size is `KC74`'s (`:633`) |
 | 25 | memory allocated from a length the input names | 789 (`:641`), 770 (`:622`) | construction: stage A allocates nothing sized by `blen`; stage B's digest input, at most 4169 B, is copied only after both length tests |
 | 26 | memory kept per frame by the passes | 400 (`:345`), 770 (`:622`) | limit: the bump arena never frees (`docs/banks/attack-position.md:319`), so stage B keeps each frame's digest input and output, at most 4233 B per frame by the widths, intermediate copies `unmeasured`; a region per frame, reset by `E82` once it builds (`docs/banks/attack-position.md:78`), bounds it to one frame's |
 | 27 | a size claimed by one party drawing a fetch from another | 406 (`:351`), 405 (`:350`) | construction under `lb-exact`: no byte past frame n + 1 is read, so a copy's surplus is never fetched by the scan. Limit: a T1 copy's transport and its cap are `KC74`'s |
@@ -1048,7 +1048,7 @@ every class. CWE lines are `CVCWECSV`'s.
 | 31 | padding filled from memory not cleared | 212 (`:186`), 226 (`:196`) | construction: no padding exists; the writer emits exactly `2 + blen` bytes from the length and the seal's output through a builder whose sealed length is its cursor (`docs/banks/attack-position.md:71-72`) |
 | 32 | a field or padding used as a storage channel | 515 (`:441`) | construction against H: every byte is `rid`, a judged length or seal output H cannot forge. Limit: entries written after a capture, §7's shared limit |
 | 33 | another record's store presented whole | 345 (`:303`) | construction: the header compare, `lr-record`, before any length is read; the sealed state and the head carry `rid` and are compared the same way |
-| 34 | a crash-torn append read as data | 754 (`:607`) | construction for detection: a torn frame n + 1 is its cut refusal, a whole one written before the state is `lr-extra`. Limit: nothing in the bytes tells a crash from H's cut, until one write per step lands whole or absent (`docs/arcs/parts/crypto-primitives-K63.md:578-581`, `records/author-calls.md:682`) |
+| 34 | a crash-torn append read as data | 754 (`:607`) | construction for detection: a torn frame n + 1 is its cut refusal, a whole one written before the state is `lr-extra`. Limit: nothing in the bytes tells a crash from H's cut, until one write per step lands whole or absent (`docs/arcs/parts/crypto-primitives-K63.md:578-581`, `records/author-calls.md:682`) ⚑ *re-audit: the bytes do tell a crash from H's cut once the frame lands before the state (`:581`'s mark): a crash leaves a tail past the sealed n, a cut leaves fewer than n frames, `lr-short`. What they cannot tell apart is a crash's torn tail and a tail H appended, and neither enters the record: the reader reports it at n + 1 with frames 1 to n checked and their spans, and whether the writer cuts the tail and goes on or stops for full handling is the profile's response (§5 question 4, `records/author-calls.md:612`). The limit is a power loss persisting the state before the frame, until a sync crossing lowers; no roster row owns that crossing* |
 | 35 | the sealed state's bytes | 20 (`:12`), 1286 (`:874`) | construction: read only after `KC81`'s open authenticates the carrier, then exactly 128 B, `rid` and `n` checked (`fx-*`). The carrier's own parse is `KC81`'s |
 | 36 | a head from an outside holder | 20 (`:12`), 345 (`:303`) | construction: exactly 80 B, `rid` and `n` checked; a head whose n exceeds the store reads `lr-short` within the store's cost, and one whose link differs reads `fork at m`. Limit: a forged head is its holder's, `KC74` through T1 |
 
@@ -1058,21 +1058,21 @@ every class. CWE lines are `CVCWECSV`'s.
 and `partial write`, 2026-11-22: no hit), named here for the register: a field
 that selects a code path before authentication (row 6), and a crash-torn
 append read as data (row 34). The two-readers class is at
-`docs/definitions/bug-classes.md:660`.
+`docs/definitions/bug-classes.md:660`. ⚑ *re-audit: row 34's class is the persisted-write case of the register's "malformed structure, or a physical condition, mishandled" (`docs/definitions/bug-classes.md:515`, CWE-228 and CWE-1384), which the grep missed by its words; what row 34 adds is the commit point that tells a crash's tail from a cut. Row 6's class is absent as itself; the register's downgrade row (`docs/definitions/bug-classes.md:661`, CWE-757) is its case where the path selected is a weaker form. Each goes to the register as a sharpening of the row it extends.*
 
 ### 9.4 What the SPEC gates, and what other files owe
 
 The mechanisms above name these gate rows; their numbers are the SPEC's.
 
 - **Totality.** Every `blen` from 0 to 4097, at `seal-min` 16 and 32; a
-  three-frame store cut at every byte offset; each returns its named arm.
+  three-frame store cut at every byte offset; each returns its named arm. ⚑ *re-audit: and `blen` 32768 and 65535, each `lr-body-over`, so a reader that sign-extends the u16 and refuses as short is red; and under `lb-exact` a torn and a whole frame n + 1 after an intact and after an edited frame k ≤ n, the edit's refusal winning (`:945`'s mark)*
 - **Round trip both ways.** Every store `log-frame-put` writes scans to its
-  spans, and every store `log-scan` accepts is rewritten byte-equal from them.
+  spans, and every store `log-scan` accepts is rewritten byte-equal from them. ⚑ *re-audit: the same both ways for `log-fix-put` and `log-fix-read` over the sealed state and the head, so a split of the writer from the reader of either fixed layout is red*
 - **Golden files** for the store, the sealed state and the head, with the
   asymmetric values of row 18.
 - **The census** of row 20.
 - **Mutants:** the over test after the cut test (row 13); `≥` for the end
-  test (row 19); big-endian (row 18); a reader trusting a stored link (row
+  test (row 19) ⚑ *re-audit: equivalent, since `o ≤ len` holds throughout and `o ≥ len` is `o = len`, so it cannot redden; the row-19 mutant is the walk ending once fewer than 2 bytes remain, which accepts one trailing byte under `lb-from`*; big-endian (row 18); a reader trusting a stored link (row
   20); frame n + 1 left unjudged under `lb-exact` (row 15); the remaining-bytes
   test dropped (row 10).
 
@@ -1090,3 +1090,144 @@ The mechanisms above name these gate rows; their numbers are the SPEC's.
   register;
 - `docs/banks/attack-position.md:643`: the shard drafted beside this run,
   appended by the orchestrator.
+
+## 10. DESIGN re-audit, 2026-11-22: §9 and §8's block
+
+Bounded to §9 (`docs/arcs/parts/crypto-primitives-K63.md:809-1091`), the ⚑
+marks at `:48`, `:208`, `:536`, `:598`, `:600`, `:608` and `:631`, and §8's
+block (`:702-712`). Nothing §8 passed was reopened. No probe ran: every case
+below is decided by the layout and the parser's stated order.
+
+**Verdict: PASS, 15 fixes. Status `audited`.** §8's block is closed: §9.1
+states every field, width, byte order, delimiter, minimum and ceiling, and
+§9.3 answers every Shard 4 class. No author FLAG. The mint flip,
+`python3 tools/pack/pack.py crypto-primitives/K63 --mint`, writes the catalog,
+the ledger and the arc's roster row, which lie outside this run's surface, and
+is the session's next step.
+
+### Findings
+
+1. **A crash-torn append, and the order that decides it.** §9 named no write
+   order, and §7 item 5 read *"a crash leaves the state ahead of the record"*
+   (`:579`), the order under which a crash and H's cut both leave fewer frames
+   than the sealed `n` and nothing tells them apart. With the frame written
+   first and the sealed state replaced after it, a crash leaves the store
+   ahead of the state and a cut leaves it behind, so the sealed `n` decides:
+   below `n` is `lr-short`, a cut; past `n` is a tail that is no entry,
+   whether a crash tore it or H appended it. §9.2's order then hid the answer:
+   stage A's refusal at n + 1 stopped stage B and stage C, so a torn tail
+   returned `broken at n+1` with frames 1 to n unchecked, and an edit at k ≤ n
+   behind a torn tail read as the tail. Fixed at `:581` (the order), `:920`
+   (`ls-refused` carries the spans judged whole), `:945` (stages B and C run
+   over frames 1 to n whatever stage A refused past n; the least position
+   wins, keyed before keyless at one position), `:1051` (row 34) and `:1067`
+   (gate rows). The reader neither drops the record nor admits the tail; the
+   writer's response to a tail is the profile's (§5 question 4,
+   `records/author-calls.md:612`). A power loss can persist the state before
+   the frame until a sync crossing orders them, and no roster row owns that
+   crossing (grep of `docs/arcs/` for `fsync`: `K30` and this design only).
+2. **The executable packet was the stale one.** `pack.py --mint` takes the
+   first two `E<NN>` rows of the section headed "mint packet"
+   (`tools/pack/pack.py:1382-1392`, `:1030-1037`), which were §6's rows of
+   before N1 ruled, naming `K19` and three `d-log` keys. §7 item 6 and the
+   marks at `:598` and `:600` restated them where the flip does not read.
+   Fixed at `:347-350`: both rows restated in place with every mark applied.
+
+### The brief, point by point
+
+1. **The layout on paper.** No hole.
+
+   | case | refusal |
+   |---|---|
+   | `blen` from 0 to `seal-min` | `lr-body-short` at k |
+   | `blen` 4096 | admitted with 4096 bytes behind it, else `lr-body-cut` |
+   | `blen` 4097, and 0xFFFF | `lr-body-over`, tested before the cut test |
+   | the store ends inside `blen` | `lr-length-cut` |
+   | inside a body | `lr-body-cut` |
+   | the header alone | intact under n = 0; `lr-short` under n > 0 |
+   | an empty store | `lr-header-cut` |
+   | trailing bytes after frame n | under `lb-exact`, frame n + 1's own refusal or `lr-extra`, with frames 1 to n checked (finding 1); under `lb-from`, the refusal of the frame they start |
+   | frames above and below the sealed `n` | `lr-extra`; `lr-short` |
+   | a header `rid` other than the sealed state's | `lr-record` or `fx-record`: both compare with the caller's `rid` |
+   | another record's store under one sealed state | `lr-record`; with its header rewritten, `lr-link` at n and, keyed, `lr-seal` at 1 |
+   | a sealed state of 127 or 129 B | `fx-length`, after `KC81`'s open |
+   | a head from another record | `fx-record`; with its `rid` rewritten, `lr-link`, `fork at m` |
+
+2. **An entry moved.** The position enters the link input as
+   `left-encode(k)` (`:862`) and the seal's metadata (`:889`). The `rid`
+   enters the seal's metadata (`:889`) and the start's context (`:425`).
+   The link covers no `rid`, so keyless a move across records shows only
+   against a `rid`-checked sealed `link_n` or head, which is §7's mark at
+   `:621`. Each move fails for a stated reason.
+3. **The widths.** `link_n` at 64 B rests on §5 question 7
+   (`records/author-calls.md:638`) and `μ_n` at 16 B on question 6 (`:637`).
+   Neither has a line in
+   `docs/elements/specs/E212-output-length-security-parameter-every-SPEC.md:124-130`,
+   and `d-log`, `g-log-link` and `g-log-agg` have no arm at
+   `docs/elements/specs/E207-domain-separator-SPEC.md:96-98`; both are owed,
+   as `:648-650` lists. `g-log-agg` would be the first 128-bit `DigestUse`
+   arm. Its basis is `:637`'s tag rule: the fold's inputs `t_j` are secret
+   to every party below t, so forging `μ_j` is a guess at 2^-128, and a
+   128-bit digest's 64-bit collision bound reaches no attacker (C reseals the
+   state with any `μ` and still cannot seal a frame below t). `A_{n+1}` at
+   32 B holds by `d-ratchet rs-next` at 256
+   (`docs/elements/specs/E212-output-length-security-parameter-every-SPEC.md:128`).
+4. **The keyless work bound.** The digest absorbs M = 4 + |`left-encode(k)`|
+   + 64 + `blen` bytes, |`left-encode(k)`| at most 9, and costs ⌊M / 136⌋ + 1
+   calls; the 64 B read fits the last block's rate. The smallest frame, 19 B,
+   gives M ≤ 94, one call. A body of 58 B gives M = 135, one call, and 59
+   gives two. The ceiling gives M = 4173, 31 calls. Per frame of F bytes the
+   calls are at most F / 19: one call below F = 35, and (F + 211) / 136 ≤ F / 19
+   from there. So the stated bound holds at every legal frame, and the
+   `lb-from` total of ⌈(`len` − 8) / 19⌉ holds. Stage A's compares per frame
+   are six (fixes at `:975`, `:1041`).
+5. **The sweep.** The parcel table's 23 classes
+   (`docs/banks/attack-position.md:332-354`) are rows 1 to 5, 7 to 10, 14 to
+   24 and 28 to 30; its continuation's two (`:469-470`) are rows 31 and 32;
+   the length-prefixed record's four (`:566-569`) are rows 14, 17, 25 and 27.
+   None dropped. Every refusal a row names is among the fourteen. Each limit
+   names its owner, except row 32's, which every construction in FD-108
+   shares, and row 34's sync crossing, which no row holds. Of the two classes
+   said to be new, row 34's sits under
+   `docs/definitions/bug-classes.md:515` and row 6's is absent with its
+   downgrade case at `:661` (fix at `:1061`). Row 20's census named a data
+   flow no census over a blob follows while the store is plain `Bytes`
+   (fix at `:1037`).
+6. **The crash-torn append.** Finding 1.
+7. **One writer, one reader.** `crypto/record` holds both, over one width
+   table (`:999-1005`). The round trip covered frames alone; it now covers
+   the two fixed layouts (`:1070`). The row-19 mutant `≥` was equivalent
+   under `o ≤ len` and could not redden (fix at `:1075`).
+8. **The mint packet.** One element. Its build waits on `key-custody/KC17`
+   (the opener), `key-custody/KC81` (the sealing call, the carrier, the
+   state written after its frame), `E216` step 4, `E244` steps 3 and 4,
+   `E207`'s three arms, `crypto-primitives/K30`'s site for a key that seals
+   once, and `E84`'s builder (`docs/elements/ledger.md:175`, `design`); the
+   memory rung on `KC18`, `CU4` and `K68`, row 26's region on `E82`, and row
+   20's construction on `enforcement/N54`, each a named surface the element
+   calls.
+
+**Prior art.** No new query ran. The frame-then-state order rests on the
+inequality it makes between a crash and a cut, and leans on no source; the
+tree's pinned precedent for a state that tells a crash from a cut is
+SCHNEIERKELSEY99:605-621, which §7 item 5 cites. The commit record of
+write-ahead logging is the familiar form of the same order, unpinned and not
+relied on.
+
+**Owed by other files:**
+- `docs/arcs/key-custody-arc.md:528` (`KC81`): the sealed state replaced only
+  after its frame lands, and replaced whole, written beside and renamed, so a
+  torn state never opens;
+- `docs/arcs/key-custody-arc.md:498` (`KC74`): the writer's response to a
+  tail past the sealed n, profile-set with full handling canonical, and an
+  entry that records a tail cut back;
+- `docs/elements/specs/E212-output-length-security-parameter-every-SPEC.md:124-130`:
+  `g-log-link` at 512 on `:638`, `g-log-agg` at 128 on `:637`'s tag rule,
+  `d-log` at 256 as a derived key;
+- `docs/banks/wire.md:871-899`: a `crypto/record` module row, which
+  `docs/banks/wire.md:903` asks of a new `crypto/` module in the same change;
+- `docs/banks/attack-position.md:645-697`: rows 20, 24 and 34 and the closing
+  paragraph as corrected at `:1037`, `:1041`, `:1051` and `:1061`;
+- `docs/definitions/bug-classes.md:515` and `:661`: row 34's and row 6's
+  classes, each as a sharpening of the row it extends;
+- a roster row for the sync crossing, homed by the session.
