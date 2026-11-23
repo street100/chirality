@@ -3,7 +3,7 @@ element: E408
 slug: stream-dial-deployments-declared-unix
 title: "**The stream dial: a deployment's declared unix dials opened, kept open across drops and relinked, over a nonblocking AF_UNIX connect**"
 design: arcs/parts/shrednet-SN50.md
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -61,8 +61,8 @@ has been brought to SN50: `E357` (SN-75), `E403` (SN-74), `E381` (SN-77),
   response ladder over `df-wrong-uid` (`docs/arcs/alarm-response-arc.md`);
   an identity finer than a uid (`shrednet/SN33`); a record of failed ways
   that follows a relink (residue 5, `SN18`'s); the stream column's
-  `(ports …)` clauses, which are `E379`'s revisit (question 15) and applied
-  here only once that revisit has run (step 4).
+  `(ports …)` clauses, settled by `E379`'s revisit SN-78 (question 15,
+  E379 SPEC §13) and applied here as it states (step 4).
 
 ## 2. What the code forces
 
@@ -94,14 +94,14 @@ are SPECs with nothing built. Their rows read the SPEC text at `3311df06`.
 | the hear, E381 SPEC `:239-240` | a party heard on a relinked stream admitted | the dialed test is `hop-table-dialed L` answering `true` (SN-77) | agrees: S5 reads it through a link this module made |
 | the beat, E347 SPEC `:154`; the local plan, E357 SPEC `:185` | the local plan's span, 4 ms | `beat-span k` is `shl 1` of `k` clamped to 0 to 10; `node-link-plan-local` is built from `beat-canon-local`, `beat-fixed 2` | **constrains:** `s` is `beat-span` of the local plan's `k`, read through the landed accessor's spelling at step 0 |
 | the wake, E357 SPEC `:214` | the program hands the wake the least instant (question 13) | the wake takes one `(Maybe I64)` beside `PollSocks` and `PollLSocks` and closes a link on `rs-closed`, `ss-closed` or an error | agrees: `stream-dial-step` answers its `next`; the gate's subjects call the wake to see a drop |
-| the stream column, E379 SPEC `:74` (R1's clause), row C `:88`, status `blocked` | `stream-protocol` and `connection-protocol` gain `sock-connect-now` and `sock-peer-cred`, `stream-dial.chiral` joining their imports (question 15, DEFERRED to `E379`) | E379's SPEC names neither crossing (grep at `3311df06`); SN-76 revised its origins alone. `port-gate` judges every global a composite loads | **constrains:** step 4 applies what `E379`'s revisit of its stream clause settles and stops if that revisit has not run. Owed to the session (§5) |
+| the stream column, E379 SPEC `:74` (R1's clause), row C `:88`, status `blocked` | `stream-protocol` and `connection-protocol` gain `sock-connect-now` and `sock-peer-cred`, `stream-dial.chiral` joining their imports (question 15, DEFERRED to `E379`) | E379's SPEC named neither crossing at `3311df06`. ⚑ *Audit 2026-11-22:* its revisit SN-78 (E379 SPEC §13) settles the column at this element's build: both crossings in `stream-protocol` and `connection-protocol`, `stream-dial` in both files' imports, `pool-bus-protocol` gaining neither; and the build edits E379's gate: C3's two import rows and NC3's module list in `prog/gate-shrednet-protocol.chiral`, F3's call `stream-dial-uid-pass 0 0` in `tools/test/samples/e379/spt-connection.chiral`, M16 in `tools/test/shrednet-protocol.sh`; NC1 reads four rows more from the clauses, 60 in all. `port-gate` judges every global a composite loads | **constrains:** step 4 applies E379 SPEC §13 as stated, over the five files |
 | the census site in E379, E379 SPEC `:193`, `:895-903` | `stream-link-connect` the one dial site outside this module | one `stream-origin-dial`, no redial, pinned per def so it also reds E379's M9 and M15 | agrees: C2's pin set |
 | the module's form, E403 SPEC step 4 | not in the design | a module naming a crossing carries no `(module …)` form | agrees: `stream-dial.chiral` names `sock-connect-now`, `sock-peer-cred` and `sock-close` |
 | names, `E342` (E342 SPEC `:18-25`; the reserved lists, `docs/arcs/parts/shrednet-SN41.md:270`) | every new name free | `git grep -lw` over `.chiral`, `.prog`, `.port`, `.sh`, `.manifest`, `.profile` at `3311df06` finds no site for any name in §3, nor a `cn-` or `df-` top-level name; no component is reserved and no whole name is a reserved bare word (`df-link` has the component `link`, reserved only as a whole name). `tools/test/census/name-outside.chiral` does not exist | agrees. The names outside `lib/protocol/shrednet/` (the sum, its arms, the extern, the `nb-` body) join `E342`'s outside file at step 2 if `E342` has landed, else `E342`'s build takes them |
 | the phase, `tools/test/run-tests.sh:445` | number unpicked | `run_phase` lines reach 191; claims above it: 192 `E214` (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:363`), 193 `E398`, 194 `E393`, 195 `E216`, 196 `E399`, 197 `E409`; nothing names 198 (grep of `docs/`, `records/`, `tools/`, `.planning/`, `prog/`, any case) | **constrains:** Phase 198, re-grepped at step 0 |
 | the gate's form, `records/author-calls.md:546`; E386 SPEC `:78`; E403 SPEC §2 | a judge and fixtures | a judge is a raw `.chiral` module with no `extern`, built by `tools/test/judge.sh`; the socket precedents are `E338`'s gate and the front ends E386 and E403 specify, each mutant a list of edits, each edit refused unless its needle occurs once in its def | **constrains:** `prog/gate-stream-dial.chiral`, `tools/test/stream-dial.sh`, fixtures in `tools/test/samples/e408/` |
 | two programs, E386 SPEC `:81` | the peer restarts | no extern forks a program; E386's rows sequence processes from `/bin/sh -c` scripts and FIFOs | **constrains:** the front end starts and stops each listener, sequenced by FIFOs |
-| a second uid, design probe K5 | root in the VM and `setpriv` | the suite runs on shredtower inside `remote.sh`'s user namespace, `unshare -Ur` (`tools/contain/remote.sh:98`), one uid mapped. Measured K5: `setpriv --reuid 1` fails `setresuid` with `EINVAL`; a nested `unshare` with shea's subordinate range fails to write `uid_map` (`EPERM`); the host's `/run/dbus/system_bus_socket` (mode 777) reads `SO_PEERCRED` uid 65534 and pid 0, also through a symlink at a path the run owns, and `SO_PEERPIDFD` succeeds on it, so `E386`'s body answers `pcr-r 0 ino 65534 65534` | **constrains:** S4's foreign listener is chosen in order: a listener under `setpriv --reuid U+1` when that call succeeds (root in the VM, or a run whose namespace maps more than one uid); else the first of `/run/dbus/system_bus_socket` and `/var/run/dbus/system_bus_socket` whose uid, read by K5r, is not `U`, reached through a symlink at the row's path; else S4b and S4c read red with the reason. Never skipped |
+| a second uid, design probe K5 | root in the VM and `setpriv` | the suite runs on shredtower inside `remote.sh`'s user namespace, `unshare -Ur` (`tools/contain/remote.sh:98`), one uid mapped. Measured K5: `setpriv --reuid 1` fails `setresuid` with `EINVAL`; a nested `unshare` with shea's subordinate range fails to write `uid_map` (`EPERM`); the host's `/run/dbus/system_bus_socket` (mode 777) reads `SO_PEERCRED` uid 65534 and pid 0, also through a symlink at a path the run owns, and `SO_PEERPIDFD` succeeds on it, so `E386`'s body answers `pcr-r 0 ino 65534 65534` | **constrains:** S4's foreign listener is chosen in order: a listener under `setpriv --reuid U+1` when that call succeeds (root in the VM, or a run whose namespace maps more than one uid); else the first of `/run/dbus/system_bus_socket` and `/var/run/dbus/system_bus_socket` whose uid, read by K5r, is not `U`, reached through a symlink at the row's path; else K5r, S4 (b) and S4 (c) read red with the reason. Never skipped. ⚑ *Audit 2026-11-22:* the `setpriv` listener binds in a directory the run makes writable to `U+1`. The host socket is only connected, its credential read and the `Sock` closed: a link's making writes nothing, the wake writes frames, `hop-table-close` writes nothing (E357 SPEC `:186`, `:214`, `:216`), so S4's subject calls no `hop-table-wake` after its first dial of a foreign path and a mutant that links the squatter (MU, MP) still sends it no byte. S4 (d) refuses the run's own listener under a declared uid it does not hold, hermetic, so MU and MP read red on a host with no foreign listener. Phase 20's DEFER (`tools/test/run-tests.sh:329-331`, on `prog/samples/e130_http_get.prog:8-9`) covers a confirming call to a service the phase does not own, beside hermetic rows on the same path; S4 (c) is the one row that reads a connect after the first refused, so a DEFER would leave that half of `records/author-calls.md:827` ungated wherever a second uid is missing, the gate that cannot fail (`docs/definitions/working-discipline.md` §Reporting) |
 | the clock, `records/author-calls.md:754` (unreviewed) | `stream-dial-step` at `now` | how a `Clock` is obtained is unruled; the step and the wake take `now` as an `I64` | agrees: the subjects pass synthetic instants |
 | a subject's output, E379 SPEC row I (`:94`) | not in the design | a root under a protocol form prints nothing | **constrains:** the subjects import the modules with no protocol form |
 | `tools/test/run-tests.sh` | one phase line | other lanes' hunks may sit in the working copy and the index (E342 SPEC §2) | **constrains:** the line goes after `run_phase 191`, found by name, its patch cut against the index's copy and staged by `git apply --cached` |
@@ -111,8 +111,8 @@ are SPECs with nothing built. Their rows read the SPEC text at `3311df06`.
   syscall map by hand; landing one at a time; the land re-pins; `E386`,
   `E357`, `E381`, `E403`, `E379`, `E356`, `E347`, `E385` and `E341` landed
   before step 3; `stream-dial-uid-pass` and `stream-dial-origin` as defs; the
-  span through the landed accessor; the stream column after `E379`'s
-  revisit; Phase 198; FIFO-sequenced programs; S4's foreign listener in the
+  span through the landed accessor; the stream column and E379's gate edits
+  as E379 SPEC §13 states; Phase 198; FIFO-sequenced programs; S4's foreign listener in the
   stated order; synthetic instants; subjects outside any protocol form.
 - **Refusals:** none. The code admits every shape the design chose.
 
@@ -158,8 +158,10 @@ joined entry standing FD-247 (`:6920`), and the caller-given direction on a
 connection go-libp2p's (LP2PSWARM:367, `:378`, FD-248), E357 §17's pins. How
 published event loops treat a unix connect's `EAGAIN` (Go's poller, libuv's
 pipe connect) is pinned nowhere: a grep of `records/findings.md` for
-`EAGAIN` finds FD-97 alone (`getrandom`), and for `nonblocking connect`,
-`unix connect`, `libuv` and `uv_pipe` nothing. That survey is owed
+`EAGAIN` finds FD-97 (`getrandom`) and FD-125 (`mkdirat`, `:4201`); for
+`nonblocking connect` and `libuv`, FD-248, which names libuv and Go's poller
+as not consulted (`:6941`, `:6943`); for `unix connect` and `uv_pipe`
+nothing. None pins a unix connect's `EAGAIN`. That survey is owed
 `research`; no row here leans on it, since the kernel's own completion
 inside the call (`LXAFUNIXC:1620-1622`, `:1694-1697`, K1, K3) decides the
 shape.
@@ -179,14 +181,18 @@ step 6 the land.
   SN-77 (`Hop`, `Way`, `hop-table-read`, `hop-table-route`,
   `hop-table-hear-peer`), `E403`'s step 3 with SN-74 (`hop-table-relink`
   over `(Hop r)`, `node-link-backoff-cap`, `node-link-wait-after`,
-  `node-link-share-of`, `node-link-put-off`), `E379` with SN-76
-  (`stream-link-connect` at `stream-origin-dial`), `E356` (`sock-poll`,
+  `node-link-share-of`, `node-link-put-off`), `E379` with SN-76 and SN-78
+  (`stream-link-connect` at `stream-origin-dial`; C3, NC3, F3 and M16 as
+  E379 SPEC §13 leaves them), `E356` (`sock-poll`,
   `PollSocks`, `PollLSocks`), `E347` (`beat-span`, `beat-canon-local`),
   `E385` (`Party`, `party-crypto-form`) and `E341` (`CryptoForm`,
   `insecure`). Stop on any missing. From each, read by name: the heads of
   `node-link-stream`, `hop-table-link`, `hop-table-relink`, `hop-table-wake`
   and the four pacing defs; `node-link-plan-local`'s beat and the span
-  accessor's spelling; `NodeLinkMade`'s two arms; `hop-table-dialed`'s arm.
+  accessor's spelling; `NodeLinkMade`'s two arms; `hop-table-dialed`'s arm;
+  the defs under `lib/` and `prog/` naming `stream-origin-dial` or
+  `stream-origin-redial` outside comments and judges, with their counts,
+  C2's base set.
 - **Anchors:** no site for any name of step 2 or step 3 in `lib/` or
   `prog/`; `E342`'s outside file re-read if it has landed.
 - **Base reading:** each floor fixture of step 1 compiled with today's
@@ -354,7 +360,9 @@ step 6 the land.
   - `StreamDialOpenR ((t CryptoForm))`: `(stream-dial-opened (1 v
     (StreamDialVec t)) (next (Maybe I64)))`, `(stream-dial-open-refused
     (index I64))`. `StreamDialTryR`, generic in the table's parameters:
-    `(stream-dial-tried-up (link I64) (1 t …))`, `(stream-dial-tried-down
+    `(stream-dial-tried-up (link I64) (uid I64) (1 t …))`, `uid` the one
+    the passing credential carried, which the step drops and MP's third
+    edit holds, `(stream-dial-tried-down
     (fail (DialFail t)) (1 t …))`. `StreamDialStepR`, the same parameters:
     `(stream-dial-stepped (1 v (StreamDialVec t)) (next (Maybe I64)) (1 t
     …))`.
@@ -385,7 +393,7 @@ step 6 the land.
     answers `df-wrong-uid uid`; true goes on; every other arm closes `s` and
     answers `df-no-cred`. A passing `s` goes to `node-link-stream
     (stream-dial-origin prev declared) s node-link-plan-local t`;
-    `node-link-made id t` answers `stream-dial-tried-up id` with
+    `node-link-made id t` answers `stream-dial-tried-up id uid` with
     `hop-table-relink (hop-peer prev) id t` (MR's needle);
     `node-link-refused s t` closes `s` and answers `df-link`.
   - `stream-dial-step (=> … I64 (1 v (StreamDialVec t)) (1 t (HopTable …))
@@ -412,13 +420,21 @@ step 6 the land.
 
 ### Step 4: the stream column
 - **Target:** `lib/protocol/shrednet/stream-protocol.chiral`,
-  `connection-protocol.chiral`.
-- **Change:** as `E379`'s revisit of its stream clause settles it
-  (question 15): `sock-connect-now` and `sock-peer-cred` in each `(ports …)`
-  clause, `stream-dial.chiral` joined to both files' imports. Stop if that
-  revisit has not run.
-- **Check:** `E379`'s Phase 173 by hand green.
-- **Size:** S.
+  `connection-protocol.chiral`; `E379`'s gate: `prog/gate-shrednet-protocol.chiral`,
+  `tools/test/samples/e379/spt-connection.chiral`,
+  `tools/test/shrednet-protocol.sh`.
+- **Change:** as `E379`'s revisit SN-78 settles it (question 15, E379 SPEC
+  §13): `sock-connect-now` and `sock-peer-cred` in each `(ports …)`
+  clause, `stream-dial.chiral` joined to both files' imports;
+  `pool-bus-protocol` unchanged. In the gate: `stream-dial` in C3's import
+  rows for both files and in NC3's module list (the judge); F3's subject
+  gains the call `stream-dial-uid-pass 0 0`; the front end gains M16, a
+  `lib` copy whose `connection-protocol.chiral` drops its `stream-dial`
+  import, run through `JB_LIB` as M13 is, its needle the import line.
+- **Check:** `E379`'s Phase 173 by hand green, NC1 at 60 rows, and M16 red
+  at exactly its pin (NC1's two `connection-protocol` rows for the two
+  crossings, F3 and its NG6 and NG7 twins, C3).
+- **Size:** M, about 30 lines over five files.
 
 ### Step 5: the gate
 - **Target:** `tools/test/samples/e408/` (the S-row subjects and the
@@ -431,15 +447,18 @@ step 6 the land.
     and `stream-dial` with no protocol form, driving `stream-dial-step` and
     `hop-table-wake` with synthetic instants, reading `./uid` and
     `./foreign`, signalling and waiting on FIFOs, printing its rows; every
-    row declares an id unequal to `U`, so a check reading the id in place
-    of the uid is red. The subjects may name `sock-connect-now` and
+    S4 row declares an id unequal to `U` (S1's declared 0 equals `U` inside
+    `remote.sh`), so a check reading the id in place of the uid is red at
+    S4 (a). S4's subject calls no `hop-table-wake` after its first dial of
+    a foreign path (§2's K5 row): a row it finds up on a foreign path is
+    printed and the table closed. The subjects may name `sock-connect-now` and
     `node-link-stream` directly, outside the census's walk.
   - the front end on the E386 and E403 front ends' pattern with a
     list-of-edits `mutant`, each edit refused unless its needle occurs once
     in its def and the file changed: writes `./uid` from `id -u`; picks the
     foreign listener in §2's order and writes its path to `./foreign`;
     starts and stops `listen.prog` for S1, S2 and S4, removing the path
-    before each start and swapping in the symlink for S4b and S4c; bounds
+    before each start and swapping in the symlink for S4 (b) and (c); bounds
     every program run with a deadline, a killed run reading red with no
     `ok` line; builds the floor mutants' compilers from a scratch copy and
     the module mutants over a scratch `lib/`; `run_phase 198 "the stream
@@ -450,7 +469,10 @@ step 6 the land.
   - the censuses: the front end passes the judge `git grep -n -w` hits over
     the tracked `.chiral` and `.prog` sources under `lib/` and `prog/`, each
     with the top-level def it falls in (the nearest line above it opening a
-    top-level form).
+    top-level form). A hit inside a `;` comment is dropped, and the
+    `prog/gate-*.chiral` judges, which hold expectations as data and call
+    nothing, are outside the walk; a module header naming an origin would
+    otherwise move C2's per-def pins.
 - **Measure:** K7, K8 and K9, recorded in §2.
 - **Size:** L, about 450 lines.
 
@@ -482,12 +504,12 @@ step 6 the land.
 | S1 | party P joined on `(route-of (hop-peer 0) nil)` and party T on `(route-of (hop-tether 1) nil)` (1 a tether's declared id); one row at declared 0 and uid `U`; mark A by `mark-of`. (a) a step at 0 with `listen.prog` up; (b) the listener stopped, the wake closing link 1, steps until the row redials a restarted listener; (c) a stream over a socketpair made at `stream-origin-dial`; (d) a tether over a socketpair made at `slot` `false`, then `hop-table-relink (hop-tether 1) <its id>` | (a) up at 1, `hop-table-route` of `[w-peer P]` for A `(route-of (hop-peer 1) nil)`; (b) up at 65535, `[w-peer P]` `(route-of (hop-peer 65535) nil)`, `hop-table-link 1` none; (c) id 2, so `next-link` unmoved and 1 never issued again; (d) id 65536, `[w-peer T]` `(route-of (hop-tether 65536) nil)` |
 | S2 | rows to a missing path under party P91, whose digest's byte 0 is 91 (found at step 0 by `node-link-share-of`): declared -129 (share 0) and declared -1 (share 128), each try `df-errno 2`; then the share-0 row at wait 1024 with `listen.prog` up, linked and dropped after three cap spans up, after eleven, and at once | share 0: next tries 1, 2, 4 … 1024, 1024 beats on; share 128: 1, 2, 4, 9, 18, 36, 72, 144, 288, 576, 1152, 1152; the three-span drop 256 beats on, the eleven-span drop 1 beat on, the drop at once 2 beats on |
 | S3 | a stream over a socketpair beating under the wake while the subject fills its own `listen(128)` listener with 129 `sock-connect-now` and a row dials it | the step returns; the row down with `last` `df-errno 11`; the link's missed count unchanged at the next wake one beat on |
-| S4 | rows at uid `U`: (a) declared -2, `listen.prog` at its path; (b) declared -3, its path a symlink to `./foreign`; (c) row (a) after its listener stops and its path becomes that symlink, then the listener restored | (a) up at 1; (b) down, `last` `df-wrong-uid V`, then a socketpair stream at `stream-origin-dial` takes 2, so the refusal spent no id; (c) down with `df-wrong-uid V` at the redial, then up at 65535, so no local id was spent |
+| S4 | one subject, run in the order (a), (c), (b), (d), no `hop-table-wake` after (c)'s redial: (a) a row declared -2 at uid `U`, `listen.prog` at its path; (c) row (a) after its listener stops, the wake closing link 1, and its path becomes a symlink to `./foreign`, then the listener restored; (b) a row declared -3 at uid `U`, opened after (c) as its own vector, its path a symlink to `./foreign`; (d) a row declared -4 at uid `U + 1`, opened after (b) as its own vector, at (a)'s path | (a) up at 1; (c) down with `df-wrong-uid V` at the redial, then up at 65535, so no local id was spent; (b) down, `last` `df-wrong-uid V`, then a socketpair stream at `stream-origin-dial` takes 2, so the refusal spent no id; (d) down, `last` `df-wrong-uid U`, hermetic |
 | S5 | a row relinked as in S1 at L = 65535; an accepted stream (`sock-listen`, `sock-accept`, `node-link-stream` at `stream-origin-accept`) at L'; parties W and X | `hop-table-dialed L` `true`, `hop-table-dialed L'` `false`; `hop-table-hear-peer W L` `hop-table-heard`, `hop-table-hear-peer X L'` `hop-table-hear-refused` |
 | S6 | `stream-dial-open` on `[ok, 108 bytes]`, `[ok, ""]`, `[NUL "x"]`, `[-3, -3]` (declared ids), `[uid 4294967296]`, `[uid 4294967295]` | refused at 1, 1, 0, 1, 0; the last opened |
 | D2 | each S subject's lowest free descriptor before and after `stream-dial-close` and `hop-table-close` | equal |
 | C1 | census: defs naming `sock-connect-now` over `lib/` and `prog/` outside `lib/ports/` and `lib/lowering/` | `stream-dial.chiral`'s `stream-dial-try` alone |
-| C2 | census: defs naming `stream-origin-dial` or `stream-origin-redial` over `lib/` and `prog/` | `hop-table.chiral`'s `StreamOrigin` and `node-link-stream`, counts read at step 0; `stream-link.chiral`'s `stream-link-connect`, one dial; `stream-dial.chiral`'s `stream-dial-origin`, one dial and one redial; nothing else |
+| C2 | census: defs naming `stream-origin-dial` or `stream-origin-redial` over `lib/` and `prog/`, comments and judges outside it | step 0's base set, expected `hop-table.chiral`'s `StreamOrigin` and `node-link-stream`, with its counts; `stream-link.chiral`'s `stream-link-connect`, one dial; `stream-dial.chiral`'s `stream-dial-origin`, one dial and one redial; nothing else |
 
 - **Mutants**, each run, each with a pinned red set:
 
@@ -499,13 +521,13 @@ step 6 the land.
 | MC | `526337` to `2049` | F4 (`F_GETFD` 0) |
 | MX | `(ti-call 12 "nb-sys-close" (cons 4 nil))` to `(ti-const 12 0)` | D1 of `conn.prog` (F2's two failures each leave a descriptor) |
 | MR | `stream-dial-try`'s `hop-table-relink` call replaced by the table it takes | S1 (`[w-peer P]` answers `none` after (a) and (b)) |
-| MI | `stream-dial-origin`'s `stream-origin-redial` made `stream-origin-dial` | S1 (the relink at 2, the socketpair at 3); S4c (the relink at 3, a slot id); C2 (two dials, no redial) |
+| MI | `stream-dial-origin`'s `stream-origin-redial` made `stream-origin-dial` | S1 (the relink at 2, the socketpair at 3); S4 (c) (the relink at 2, a slot id; (b)'s socketpair then at 3); C2 (two dials, no redial) |
 | MK | `hop-table-relink`'s arm test removed (E403 SPEC §15's MK edit, `hop-table.chiral`) | S1 (d) (`[w-peer T]` answers `none`: the stream relink moved T's route to `hop-tether 65535`) |
 | MB | the up arm's `node-link-wait-after` passed 0 spans | S2 (the three-span drop 1024 beats on, the eleven-span and the at-once drops 1024) |
 | MJ | `node-link-put-off` answering `w` (`hop-table.chiral`) | S2 (share 128's tries at 8, 16 … beats) |
-| MV | `node-link-share-of`'s `(max d (- 0 d))` made `d` (`hop-table.chiral`) | S2 (declared -1 at share 54, 8 beats at the fourth try; declared -129 at share -74 under `%`'s dividend-signed remainder, `prelude.chiral:62`, 15 at the fifth; both pinned at build) |
-| MU | `stream-dial-uid-pass` answering `true` | S4 (b) up at 2, the socketpair then at 3; (c) up at 65535 at the squatter's connect |
-| MP | the check made against the first connect's uid, three edits: `stream-dial-open` holding `peer-uid` -1; `stream-dial-uid-pass` answering `true` when `want` is below 0, else the equality; the step's up rebuild holding the `uid` seen | S4 (b) up at 2, the squatter recorded |
+| MV | `node-link-share-of`'s `(max d (- 0 d))` made `d` (`hop-table.chiral`) | S2 (declared -1 at share 54, 8 beats at the fourth try; declared -129 at share -74 under `%` (`prelude.chiral:63`) keeping the dividend's sign and `/` (`:62`) truncating, 15 at the fifth; both pinned at build) |
+| MU | `stream-dial-uid-pass` answering `true` | S4 (c) up at 65535 at the squatter's connect; (b) up at 2, the socketpair then at 3; (d) up at 4; (d) reads up on any host, a foreign listener or none |
+| MP | the check made against the first connect's uid, three edits: `stream-dial-open` holding `peer-uid` -1; `stream-dial-uid-pass` answering `true` when `want` is below 0, else the equality; the step's up rebuild holding `stream-dial-tried-up`'s `uid` in place of `peer-uid` | S4 (b) up at 2, the squatter recorded; (d) up at 4; (d) reads up on any host, a foreign listener or none |
 | MO1 | `E381`'s M48, the hear's slot-range and stream-arm test restored | S5 (W refused) |
 | MO2 | `node-link-stream` recording `true` at `stream-origin-accept` (`hop-table.chiral`) | S5 (`hop-table-dialed L'` `true`, X heard) |
 | MG | `stream-dial-path-ok` answering `true` | S6 (the three path rows open) |
@@ -530,18 +552,24 @@ step 6 the land.
   errno and flag pins (a `research` run); the syscall map's regeneration
   (PRB-232, `sys-face/SF1`).
 - **For the session, from this run:**
-  - `E379`'s revisit of its stream clause (question 15) is owed and has not
-    run: SN-76 revised the origins alone, and E379's SPEC names neither
-    `sock-connect-now` nor `sock-peer-cred`. Step 4 waits on it.
+  - ⚑ *Said until the audit of 2026-11-22: E379's revisit of its stream
+    clause owed and not run.* SN-78 ran it (E379 SPEC §13); step 4 carries
+    what it settles.
   - S4's foreign listener on shredtower is the host's D-Bus socket, a
-    connect and close with no byte sent. A cleaner second uid inside
+    connect and close with no byte sent, under every mutant too, since S4's
+    subject calls no wake after its first foreign dial. A cleaner second uid inside
     `remote.sh` is `newuidmap` with shea's subordinate range
-    (`/etc/subuid` `165536:65536`, `newuidmap` present, both measured)
-    where `remote.sh:98` maps one uid; that is a change to
-    `tools/contain/remote.sh`, outside this element.
-  - The design's question 15 and §6 still read `E379` as owed; the build
-    order is `E386`, `E357`, `E381`, `E403`'s step 3, `E379`, then this
-    element, and `E379` is `blocked`.
+    (`/etc/subuid` `165536:65536`, `newuidmap` present, both read again on
+    shredtower by the audit) where `remote.sh:98` maps one uid; that is a
+    change to `tools/contain/remote.sh`, outside this element.
+  - The design's question 15 and §6 still read `E379` as owed. The build
+    order is `E386`, `E357`, `E381`, `E379`, `E403` (its step 0 stops
+    unless `E379`, `clock/TI2` and `native-protocol/N3` have landed, E403
+    SPEC `:225-227`), then this element. `E379` is `blocked`, so this
+    element waits on `E379`'s block and on `clock/TI2` and
+    `native-protocol/N3` through `E403`. ⚑ *Said until the audit of
+    2026-11-22: `E403`'s step 3 before `E379`, against E379 SPEC row O and
+    E403 SPEC `:225-227`.*
 - **Follow-on:** `E386`, `E357`, `E381`, `E403`, `E379`, `E356`, `E347`,
   `E385`, `E341`, `E342`; roster rows `sys-face/SF17`, `sys-face/SF5`,
   `shrednet/SN22`, `shrednet/SN33`.
@@ -549,3 +577,45 @@ step 6 the land.
   [[banks/attack-position]], [[working-discipline]],
   `docs/arcs/parts/shrednet-SN18.md`, `docs/arcs/parts/shrednet-SN29.md`,
   `docs/arcs/parts/shrednet-SN43.md`.
+
+## 6. SPEC audit, 2026-11-22
+
+`pipeline-audit` at SPEC level over the `pack.py E408 --audit spec` bundle,
+the probe archive `records/probes/session-74287982-e408spec.tar.xz` and
+`E379`'s revisit SN-78 (E379 SPEC §13, §14). One re-read on shredtower
+through `tools/contain/remote.sh -n e408audit`: `/etc/subuid` and
+`newuidmap`. Nothing compiled.
+
+- **Citation truth.** Every number §2 states matches the archive: K0's
+  constants, K1 at 0.004 ms, K2's three errnos, K3's 5 and 129 then
+  `EAGAIN`, K4's 1 and 2050, K5's `setpriv` and nested `unshare` failures,
+  the D-Bus socket at (0, 65534, 65534) direct and through a symlink, K5c's
+  pidfd on both listeners, K6's pid 4 unchanged after the exit. S2's and
+  the mutants' arithmetic recomputed from E403 SPEC `:526`: shares 0 and
+  128 from byte 91, the two try series, the drops at 256, 1 and 2 beats
+  taken in sequence, MV's 54 and -74. FIX: `%` is `prelude.chiral:63`,
+  `:62` is `/`. FIX: the findings query matched FD-125 and FD-248 besides
+  FD-97 (SN-78's finding).
+- **Code-forces honesty.** No shape re-decided. FIX: the stream column row,
+  §1's non-goal and §5 read E379's revisit as unrun; SN-78 settled it, now
+  carried. FIX: §5's build order put `E403`'s step 3 before `E379`, against
+  E379 SPEC row O and E403 SPEC `:225-227`; `E403`'s own wait on `clock/TI2`
+  and `native-protocol/N3` now stated.
+- **Plan sizing.** FIX: step 4 named two files; E379 SPEC §13 adds C3, NC3,
+  F3's call and M16 in three gate files. One commit, size M.
+- **Gate soundness.** FIX: MP's third edit read a uid the step never sees;
+  `stream-dial-tried-up` carries it. FIX: under MU and MP a squatter link to
+  the host's D-Bus socket would have taken the wake's frames; S4 now runs
+  (a), (c), (b), (d) with no wake after the first foreign dial, MI's S4
+  numbers restated. FIX: MU and MP depended on the host alone; S4 (d) reds
+  both hermetically. FIX: "every row declares an id unequal to `U`" was
+  false for S1. FIX: C1 and C2 counted comment and judge hits, which a
+  header naming an origin moves; both dropped, C2's base set read at step
+  0. "Red, never skipped" holds against Phase 20's DEFER, reason in §2's K5
+  row. DialFail's arms pass `E342`'s lists: no reserved component, no whole
+  bare word, field binders outside the check (E342 SPEC `:126`); every new
+  name free at `cceb4b9d`.
+- **Residue.** Every `E#` named is minted; `clock/TI2` and
+  `native-protocol/N3` are roster rows.
+
+Verdict: PASS, 10 fixes.
