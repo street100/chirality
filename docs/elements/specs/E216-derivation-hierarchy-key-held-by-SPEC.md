@@ -513,7 +513,7 @@ waits on PRB-235 and `records/author-calls.md:830`. No step depends on
   - `key-custody/KC18`: `ratchet` and `ratchet-end` shred the parent.
   - `key-custody/KC99`: the stage set, then `E207` lands `d-stage s`.
   - `crypto-primitives/K63`: the audit record steps per entry; its design
-    owes five changes after this (`docs/arcs/parts/crypto-primitives-K35.md:596-615`).
+    owes five changes after this (`docs/arcs/parts/crypto-primitives-K35.md:596-615`). ⚑ *2026-11-22: the five are done in `docs/arcs/parts/crypto-primitives-K63.md` §7 (`:392-657`), audited and minted as `E415`.*
   - `E215` step 6 derives through `derive-key` as step 2 types it; `E215`'s
     own ⚑ (CP-91) already marks its old reading of `derive` over a `Node`
     (`docs/elements/specs/E215-randomness-discipline-draw-happens-once-SPEC.md:327-328`).

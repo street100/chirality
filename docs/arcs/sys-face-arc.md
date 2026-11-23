@@ -402,3 +402,11 @@ extensions `MAP.md:20` names and returns 62 targets, all ten files of
 element's sample prefix and returns nothing for all nineteen, and greps the same
 files for `tty`, `pty` and `termios`, whose every hit is the word empty or the
 filename `pretty.sh`.
+
+## Roster, row added 2026-11-22
+
+One row, owed by `crypto-primitives/K63`'s DESIGN re-audit (`docs/arcs/parts/crypto-primitives-K63.md:1126-1128`, `:1233`) and homed here because G1 owns a TAL body and a registered number for every crossing the tree's own code needs (`:109`); appended so no cited line above moves.
+
+| row | what | group | kind | origin | req | state | element |
+|---|---|---|---|---|---|---|---|
+| `sys-face/SF21` | the sync crossing: `fsync`, nr 74, absent at every layer, with no TAL body, no registered number and no extern (`docs/definitions/syscall-map.md:95`). `crypto-primitives/K30`'s probe 2 measured a declared `fsync` extern failing with `extern does not lower: fsync`, and no `fsync`, `fdatasync` or `rename` under `lib/lowering/` (`docs/arcs/parts/crypto-primitives-K30.md:94-99`). `E415`, the audit record's chain, writes each entry's frame before the sealed state that replaces the last, so a crash leaves the store ahead of the state and the sealed `n` tells a crash from a cut; a power loss can still persist the state before the frame until a sync crossing orders the two writes (`docs/arcs/parts/crypto-primitives-K63.md:581`, `:1126-1128`). The state is replaced whole, written beside and then renamed, which leans on `SF19`'s `rename` (`docs/arcs/parts/crypto-primitives-K63.md:1218-1220`). No row in the tree owned the crossing before this one (grep of `docs/arcs/` for `fsync`, 2026-11-22: `K30`'s and `K63`'s designs alone). **Wanted when the row is taken up**: the crossing and its typed result sum. **Blocking condition**: none measured | G1 | port | new | 6 | open | `unminted` |
