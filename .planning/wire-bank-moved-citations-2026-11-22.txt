@@ -1,0 +1,27 @@
+Citations into docs/banks/wire.md moved by the two-row insert after :841 (everything from old :842 shifts +2; the map is appended at :870-901, so nothing else moves).
+Old :841 still holds the mark row, now "a seam name" (24 B); cites to :833 and :841 hold.
+
+shrednet lane (not edited):
+docs/elements/specs/E355-parcel-budget-check-every-parcel-SPEC.md:33    828-867 -> 828-869 (tables and grammar; the output map follows at 870-901)
+docs/elements/specs/E355-parcel-budget-check-every-parcel-SPEC.md:71    828-867 -> 828-869; bare in the same cell: :833-841 -> :833-843 (now 11 rows), :843 -> :845, :844 -> :846, :845-848 -> :847-850, :859-867 -> :861-869, :850-851 -> :852-853
+docs/elements/specs/E355-parcel-budget-check-every-parcel-SPEC.md:72    bare :859-867 -> :861-869
+docs/elements/specs/E355-parcel-budget-check-every-parcel-SPEC.md:1572  850-851 -> 852-853
+docs/elements/specs/E355-parcel-budget-check-every-parcel-SPEC.md:1574  859-867 -> 861-869
+docs/elements/specs/E355-parcel-budget-check-every-parcel-SPEC.md:1626  845-847 -> 847-849
+docs/elements/specs/E355-parcel-budget-check-every-parcel-SPEC.md:1656  851-852 -> 853-854
+docs/elements/specs/E355-parcel-budget-check-every-parcel-SPEC.md:1667  bare :845-847 -> :847-849
+docs/elements/specs/E355-parcel-budget-check-every-parcel-SPEC.md:1677  850-851 -> 852-853
+docs/elements/specs/E354-parcel-codec-every-parcel-header-SPEC.md:1005  845-847 -> 847-849
+docs/arcs/parts/shrednet-SN10.md:582                                     845-847 -> 847-849
+docs/arcs/parts/shrednet-SN11.md:501                                     bare :845-847 -> :847-849
+records/shrednet.md:183                                                  845-847 -> 847-849
+
+crypto lane:
+docs/arcs/parts/crypto-primitives-K77.md:251   831-841 -> 831-843 (the field table)
+docs/arcs/parts/crypto-primitives-K77.md:253   861-863 -> 863-865
+docs/arcs/parts/crypto-primitives-K77.md:260   861-863 -> 863-865
+docs/arcs/parts/crypto-primitives-K77.md:337   867 -> 869 (the append point; the map now sits at 870-901)
+docs/arcs/parts/crypto-primitives-K77.md:383   842 -> 844 (a statement of the pre-edit insert point; may stay as history)
+.planning/DISPATCH-QUEUE.md:1992               867 -> 869
+
+Count: 19 lines carry a moved citation (13 shrednet lane, 6 crypto lane and queue), bare continuations included; E355 :71 alone carries seven.

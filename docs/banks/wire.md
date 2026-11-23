@@ -295,7 +295,7 @@ data layer to a compositor.
 - **Build-state.** The pair is built and gated. `aead-seal` and `aead-open` are
   at `lib/crypto/poly1305.chiral:217` and `:245`, and a bad tag is the value
   `op-bad` (`:228`, returned on a failed tag at `:259`). `tools/test/crypto.sh:26-37` holds the RFC 8439 vector rows
-  and a run mutant, and it runs as Phase 31 (`tools/test/run-tests.sh:367`).
+  and a run mutant, and it runs as Phase 31 (`tools/test/run-tests.sh:376`).
   The seal takes its nonce from its caller (`lib/crypto/poly1305.chiral:217-218`),
   so nonce discipline is `K30`'s. The duplex is specced and audited
   (`docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md`, status
@@ -835,10 +835,12 @@ The field table is what a parcel admits, one row per budget line, each citing th
 | per-hop key material | `pf-key` | 16 to 32 B | `.planning/REACH-MODEL.md:621` |
 | per-hop check | `pf-check` | 8 or 16 B | `.planning/REACH-MODEL.md:622`; 8 B by `records/author-calls.md:637`, `:696` |
 | the above, times H | none (arithmetic, the profile table's header) | ×H | `.planning/REACH-MODEL.md:623` |
-| the blinding element | none (`shrednet/SN31`) | 32 B classical | `.planning/REACH-MODEL.md:624` |
+| the blinding element | none (`shrednet/SN31`) | 32 B | classical; `.planning/REACH-MODEL.md:624` |
 | the payload | `pf-payload` | medium | `.planning/REACH-MODEL.md:625` |
 | the end-to-end tag | `pf-tag` | 16 B | `.planning/REACH-MODEL.md:625`; `records/author-calls.md:637`, `:696` |
-| a mark's digest | none (`shrednet/SN16`, inside the payload) | 24 B (`records/author-calls.md:638`; `E385`) | `.planning/REACH-MODEL.md:626` |
+| a seam name | none (`E217`'s seam name, `crypto-primitives/K5`; inside the payload as the name field of `E385`'s mark record, `shrednet/SN16`, secure at `shrednet/SN32`) | 24 B | `.planning/REACH-MODEL.md:626`; `records/author-calls.md:638`; `E385`; `docs/arcs/parts/crypto-primitives-K5.md` §7 |
+| a keyed name | none (`E244`'s `name` under `x-name`, `crypto-primitives/K19`; inside the payload in the keyed record, `shrednet/SN32`'s) | 16 B | `.planning/REACH-MODEL.md:626`; `records/author-calls.md:638`; `docs/arcs/parts/crypto-primitives-K5.md` §7 item 2 |
+| the commitment | none (`crypto-primitives/K50`'s `commit-of`, once per published value in the signed publication record) | 64 B | `records/author-calls.md:638`, `:670`, `:673`; `docs/decisions/decision-domain-commitment.md`; the reach model holds no line for it yet (`docs/arcs/parts/crypto-primitives-K77.md` §6 item 3) |
 
 | profile | pair | H | payload | ceiling | header | total |
 |---|---|---|---|---|---|---|
@@ -865,3 +867,35 @@ read. `line` is provenance and is not read. `pair` is a backticked
 `(<n> <h>)` or `none (<reason>)`, and H and payload equal it. `ceiling`
 is `<n> B` or `none`. Header and total are exact bytes on a row with a
 pair, and prose, not read, on a `none` row. Each table's header row occurs once in this file, the line after it is the separator `|---|`, H is a decimal numeral, and payload is `<k> B`.
+
+**The output map the output budget check reads.** One row per output: every value of E207's three label sums, and every `crypto/` module. A row's line names one field row of the table above by its `field` cell, or is `none (<reason>)`, an output with no wire site.
+
+| output | stated | line |
+|---|---|---|
+| `x-seal t64` | label | per-hop check |
+| `x-seal t128` | label | none (a compartment, a disk block, the record: storage, `docs/arcs/parts/crypto-primitives-K27.md:145`; the parcel's end-to-end site is the pair's, `records/author-calls.md:696`) |
+| `x-tag t64` | label | none (memory and inter-piece sites, `docs/arcs/parts/crypto-primitives-K27.md:141`, `:143`) |
+| `x-tag t128` | label | none (memory, cached verdict and converted signature sites, `docs/arcs/parts/crypto-primitives-K27.md:144`, `:146`) |
+| `x-keystream` | label | none (a stream, length-preserving) |
+| `x-wrap` | label | none (no wire site ruled; per-hop key material is `shrednet/SN30`'s and `SN31`'s) |
+| `x-name` | label | a keyed name |
+| `g-seam-name` | label | a seam name |
+| `g-commit` | label | the commitment |
+| `d-link` | label | none (a derived key leaves only through derive's key type) |
+| `d-route` | label | none (a derived key) |
+| `d-slice a-hop` | label | none (a derived key) |
+| `d-slice a-holder` | label | none (a derived key) |
+| `d-slice a-asker` | label | none (a derived key) |
+| `d-epoch` | label | none (a derived key) |
+| `d-commit` | label | none (the lock and compartment seals, storage, `docs/arcs/parts/crypto-primitives-K19.md:204-206`) |
+| `crypto/poly1305` | 16 B (RFC 8439 §2.8; `E254`) | the end-to-end tag |
+| `crypto/chacha` | none | none (a keystream, length-preserving) |
+| `crypto/keccak-p` | none | none (the permutation, internal) |
+| `crypto/prim` | none | none (field arithmetic, internal) |
+| `crypto/shamir` | none | none (a share is an in-memory value with no encoding and no wire site is ruled; `crypto-primitives/K40` moves this row when it lands) |
+| `crypto/shamir-refresh` | none | none (as `crypto/shamir`) |
+| `crypto/domain` | none | none (labels are absorbed, never sent) |
+
+**The grammar the output budget check reads.** The map is found by its header row, exactly as printed. `output` is a backticked label value as the witness prints it, or a backticked `crypto/<module>`. `stated` is `label` on a label row; on a module row it is `<n> B` with its basis in parentheses, or `none`. `line` is one field row's `field` cell exactly, or `none (<reason>)`. On a field row a map row names, `admits` is `<a> B`, `<a> to <b> B` or `<a> or <b> B`, read on `none` rows too.
+
+The label values are `E207`'s step 1 (`docs/elements/specs/E207-domain-separator-SPEC.md:96-98`); a value added there takes its row in the same change, and so does a new `crypto/` module (`keyix` and `keyguar` at `E214`'s build). `crypto/domain` is `E207`'s module and is not yet in `lib/crypto/`; the check builds after it (`docs/arcs/parts/crypto-primitives-K77.md` §6). Of the 23 rows, 17 outputs carry a ruled size: 3 held a line before 2026-11-22 (`x-seal t64`, the duplex's 8 B per-hop check; `g-seam-name`; the pair's 16 B tag), 2 travelled with no line until the keyed-name and commitment rows above were added (`x-name` at 16 B, `g-commit` at 64 B), and 12 have no wire site. The KEM, the signature, the PAKE, the wide-block peel and `K47`'s window identifier hold no ruled size and have no module or label today, so they have no row until one is ruled (`docs/arcs/parts/crypto-primitives-K77.md` §5, decision 11).
