@@ -3,7 +3,7 @@ element: E206
 slug: keccak-sponge
 title: "**The sponge over Keccak-p[1600, 24]: SHAKE256 alone, every use a label inside the message**"
 design: arcs/parts/crypto-primitives-K4.md
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -136,10 +136,10 @@ code. `E205` step 1 is being built now and unblocks none of these. ⚑ *2026-11-
   the last pad bit `0x80`, the count `n24`, each a def with no parameter. The
   absorbing and squeezing states as the revisit settles them. `absorb` XORs
   each full 136 B block into the outer 17 lanes and calls `E205`'s permutation
-  at `n24`, keeping a partial tail. `pad-tail` ⚑ *read `finish` until 2026-11-22, CP-91 (§8)* XORs `0x1F` at the tail's end and
+  at `n24`, keeping a partial tail. `pad-tail` ⚑ *read `finish` until 2026-11-22, CP-91 (§8)* ⚑ *SPEC re-audit 2026-11-22: since the SPEC audit step 1 lands the core alone, so the body here is the core's `sc-finish`; the product `pad-tail` forwards to it at step 3 (`:358`)* XORs `0x1F` at the tail's end and
   `0x80` into byte 135, XOR both, so the 135-byte case yields `0x9F` (FIPS202:37),
   and permutes. `squeeze` reads the outer lanes before any further permutation
-  (FIPS202:28) and permutes only when a read passes the block. `end` ⚑ *CP-91: its name waits on `records/author-calls.md:831`* consumes the
+  (FIPS202:28) and permutes only when a read passes the block. `end` ⚑ *CP-91: its name waits on `records/author-calls.md:831`* ⚑ *SPEC re-audit 2026-11-22: the body step 1 lands is the core's `sc-end`, which clashes with nothing (§8 item 2), so step 1 does not wait on `records/author-calls.md:831`; the product `end` is step 3's and that wait is step 3's and step 2's* consumes the
   last state and overwrites it. The byte-to-lane load and read follow FIPS202:35-36
   on `Bits 64`. Every state parameter `(1 q …)`; every state-yielding call a
   `case` scrutinee (§2). The fixture reaches the root state through the form
@@ -210,7 +210,7 @@ each with the mutant it convicts, under `records/author-calls.md:549`.
 | 4 | absorb split at every point of each pinned input equals the one-shot answer (`:359`) | 1 | each piece padded on its own |
 | 5 | every prefix length of a 512-byte squeeze equals the shorter squeeze (`:360`) | 1 | the unread tail of a rate block dropped |
 | 6 | a digest and a derivation reproduce byte for byte and equal SHAKE256 of their encoded input; two labels over one input differ (`docs/arcs/crypto-primitives-arc.md:137-138`) | 2, 3, 5 | the label left unabsorbed |
-| 7 | negative compile rows: absorb after `pad-tail`; one state squeezed twice; a capacity, suffix or round count supplied (`docs/translations/keccak-sponge.md:364`) | 4 | as designed, the field made quantity ω, which §2 shows convicts nothing. The revisit names the replacement ⚑ *2026-11-22, CP-87: the field mutant convicts on `E242`; checks 1 to 3 and 6 reach the unlabelled root through the core's importer list, checks 4 and 5 land at step 3 from a labelled `start`, and check 7's rows and mutants are §6's* ⚑ *read `finish` until 2026-11-22, CP-91 (§8)* |
+| 7 | negative compile rows: absorb after `pad-tail`; one state squeezed twice; a capacity, suffix or round count supplied (`docs/translations/keccak-sponge.md:364`) | 4 | as designed, the field made quantity ω, which §2 shows convicts nothing. The revisit names the replacement ⚑ *2026-11-22, CP-87: the field mutant convicts on `E242`; checks 1 to 3 and 6 reach the unlabelled root through the core's importer list, checks 4 and 5 land at step 3 from a labelled `start`, and check 7's rows and mutants are §6's* ⚑ *read `finish` until 2026-11-22, CP-91 (§8)* ⚑ *SPEC re-audit: and read `initialize` for the `start` in the CP-87 note* |
 
 - **Baseline:** no `lib/crypto/keccak-sponge.chiral`, no
   `tools/test/keccak-sponge.sh`, no phase 39. Phase 31 runs `crypto.sh`
@@ -353,7 +353,7 @@ what it rests on or what it builds; "new" is material the step did not carry.
 
 | step | rests on outside E206 | verdict |
 |---|---|---|
-| 1 | `E205` steps 2 to 5 (`KeccakSt`, `keccak-p` at `n24`, state at quantity 1, `docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:200`); `E251`'s four defs, waiting on `E250` steps 2 and 3, `E252` and `E176`; `E245`'s `Bits 64`; `E242`, built; `N53`, `N54`, `N91`; `E214` step 1's `crypto/keyguar` | **amended.** The constants, the core records, `ShakeOutCore`, `sc-root` and the four core defs go to the core module; `finish` writes `0x1F` and `0x80` by `ks-xor-byte`; the load and read are `ks-xor-in` and `ks-out`. **New:** the core's importer list, the core's guarantee line, the fixture under `tools/test/samples/e206/` that reaches the core through that list and runs checks 1 to 3 from `sc-root`, the front end, the judge and the phase line (the harness below). The step re-runs `E214`'s phase and moves C6's pinned rows for the new extent in the same commit. Gate rows: checks 1 to 3 with the padding mutants below. Also rests on `E248` steps 1 and 4 for the pin and `E208` (built) for the floor. No part builds before `N53`, `N54` and `N91` land (`:675`, question 17), `N91` with the list condition above. ⚑ *CP-91: and with `N91`'s design giving form (a) or (b) for the fixture (§8 item 3)* ⚑ *SPEC audit: the product records and forwarding entries moved to step 3* |
+| 1 | `E205` steps 2 to 5 (`KeccakSt`, `keccak-p` at `n24`, state at quantity 1, `docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:200`); `E251`'s four defs, waiting on `E250` steps 2 and 3, `E252` and `E176`; `E245`'s `Bits 64`; `E242`, built; `N53`, `N54`, `N91`; `E214` step 1's `crypto/keyguar` | **amended.** The constants, the core records, `ShakeOutCore`, `sc-root` and the four core defs go to the core module; `finish` ⚑ *SPEC re-audit 2026-11-22: read `sc-finish`, the core's body; the bare word is neither the core's name nor the product's* writes `0x1F` and `0x80` by `ks-xor-byte`; the load and read are `ks-xor-in` and `ks-out`. **New:** the core's importer list, the core's guarantee line, the fixture under `tools/test/samples/e206/` that reaches the core through that list and runs checks 1 to 3 from `sc-root`, the front end, the judge and the phase line (the harness below). The step re-runs `E214`'s phase and moves C6's pinned rows for the new extent in the same commit. Gate rows: checks 1 to 3 with the padding mutants below. Also rests on `E248` steps 1 and 4 for the pin and `E208` (built) for the floor. No part builds before `N53`, `N54` and `N91` land (`:675`, question 17), `N91` with the list condition above. ⚑ *CP-91: and with `N91`'s design giving form (a) or (b) for the fixture (§8 item 3)* ⚑ *SPEC audit: the product records and forwarding entries moved to step 3* |
 | 2 | step 3; `E207`'s `DigestUse`, `enc-digest` and `digest-bits` (`docs/elements/specs/E207-domain-separator-SPEC.md:96-105`); `E212` step 1, the table that reads `g-commit` at 512 bits and `g-seam-name` at 192 (`docs/elements/specs/E212-output-length-security-parameter-every-SPEC.md:126-127`) | **amended.** `digest` takes a `DigestUse` and a message and returns `digest-bits` of it over 8 bytes, 64 B or 24 B. `K27`'s "length index" is the label read through `digest-bits`; `E212` adds no index (`E212` SPEC `:32-34`) |
 | 3 | step 1; `E207` | **amended.** `initialize` takes a `DigestUse`, absorbs `enc-digest` into `sc-root` and wraps the result in a `ShakeAbs`, and is the one way a product caller reaches a state, by `N54` and `N91`. **Moved here by the SPEC audit:** the product records, `ShakeOut`, the forwarding `absorb`, `pad-tail`, `squeeze`, `end`, and the product's guarantee line. Gate rows: check 6's label rows, and checks 4 and 5, which run from a labelled `initialize` (`K4.md:293`). A product `squeeze` read past `L(u)` and check 5's 512-byte read rest on the stream question below ⚑ *2026-11-22, CP-91: read `start` and `finish` until this date; landing `end` waits on `records/author-calls.md:831` (§8 item 2)* |
 | 4 | steps 1 and 3; `E242`; `N53`, `N54`, `N91`; `E207` | **amended.** The `:146` wait is gone (CP-21). Rows below |
@@ -363,7 +363,7 @@ what it rests on or what it builds; "new" is material the step did not carry.
 
 | # | route and rests on | verdict |
 |---|---|---|
-| 1 to 3 | the fixture root, a named importer of the core, from `sc-root`; the boundary means something only once `N53`, `N54`, `N91` land, which step 1 waits for | **amended**, route new. Mutants edit the core: the suffix `0x06`, a rate of 168 B, `n12`; a squeeze that permutes before its first read; the pad written by assignment. **Added by the SPEC audit**, one per boundary the sponge has: `pad-tail` adding no padding block when the tail is empty, red at 0 and 136 B (check 3) and on check 1; `absorb` skipping the permutation between two full blocks, red on check 1's entries past 136 B; `squeeze` reading past 136 B without permuting, red on check 1's 512-byte reads; the last pad bit `0x01` in place of `0x80`, and the suffix written from the top of the byte, `0xF8` in place of `0x1F` (`docs/translations/keccak-sponge.md:243`), each red on check 1 ⚑ *read `finish` until 2026-11-22, CP-91 (§8)* |
+| 1 to 3 | the fixture root, a named importer of the core, from `sc-root`; the boundary means something only once `N53`, `N54`, `N91` land, which step 1 waits for | **amended**, route new. Mutants edit the core: the suffix `0x06`, a rate of 168 B, `n12`; a squeeze that permutes before its first read; the pad written by assignment. **Added by the SPEC audit**, one per boundary the sponge has: `pad-tail` adding no padding block when the tail is empty, red at 0 and 136 B (check 3) and on check 1; `absorb` skipping the permutation between two full blocks, red on check 1's entries past 136 B; `squeeze` reading past 136 B without permuting, red on check 1's 512-byte reads; the last pad bit `0x01` in place of `0x80`, and the suffix written from the top of the byte, `0xF8` in place of `0x1F` (`docs/translations/keccak-sponge.md:243`), each red on check 1 ⚑ *read `finish` until 2026-11-22, CP-91 (§8)* ⚑ *SPEC re-audit 2026-11-22: the rename slipped here. These mutants edit the core, and checks 1 to 3 run from `sc-root` at step 1, before the product `pad-tail` exists, so the empty-tail mutant edits `sc-finish`; an edit of the forwarding `pad-tail` would reach no row of checks 1 to 3* |
 | 4, 5 | a labelled `initialize` through the product module | **amended**, land at step 3. Mutants edit the core: each piece padded on its own; the unread tail dropped ⚑ *read `start` until 2026-11-22, CP-91 (§8)* |
 | 6 | the product's `digest` and `derive` against the core run from `sc-root` over `enc(u)` and the input, in the fixture | **amended**, route new. Mutant: `initialize`, or `derive`, leaving the label unabsorbed. **SPEC audit:** this is the row `K23` hands here (`docs/arcs/parts/crypto-primitives-K23.md:306-310`): `digest` at each `DigestUse` arm, `g-commit` and `g-seam-name`, over one input, equals `sc-root` over the label's bytes and the input read to `L(u)`, and at step 5 each `DeriveUse` arm alike. The label's bytes on the expected side are written as literals in the fixture, `E207` G1's bytes (`docs/elements/specs/E207-domain-separator-SPEC.md:56`, `:150`), never computed by `enc-digest`, so an encoder fault moving both sides is red here. Added mutant: `E207`'s `left-encode` writing its digits low first, red on check 6 at `g-commit` (`02 02 00` read as `02 00 02`); at `g-seam-name` (`01 01 C0`) its one digit leaves the bytes unmoved, so that arm's row reads green under it and is pinned so. Outside gates read this row's verdict by name and need no reach of their own into the core ⚑ *read `start` until 2026-11-22, CP-91 (§8)* |
 | 7a | absorb after `pad-tail`, and one state squeezed twice, each on a product record bound with no quantity, P1's form; refused at load on `E242` | **holds.** Mutant: every quantity-1 field of the four state records and of the squeeze results made ω, R1d's form, under which both compile. With the product field alone at ω, `E242`'s P8 refuses the declaration and the row's diagnostic changes, red as well ⚑ *read `finish` until 2026-11-22, CP-91 (§8)* |
@@ -371,7 +371,7 @@ what it rests on or what it builds; "new" is material the step did not carry.
 | 7c | `digest` handed a `DeriveUse` fails to elaborate, the row `E207` hands here (`E207` SPEC `:201-202`) | **new.** Mutant: `digest`'s label parameter typed `DeriveUse`, under which it compiles and its `DigestUse` twin is refused. The mutant is one `edit` over three sites, the parameter and its two reads made `enc-derive` and `derive-bits`, so the module still loads and the row, not a load failure, convicts it (SPEC audit) |
 | 7d | an importer of the sponge builds a `ShakeAbs` from its constructor; one cases a `ShakeSqz` open; each repeated from a module later in the blob that imports neither module | **amended**, waits on `N54` and `N53`. Mutant: the product records' constructors exported, under which all four load |
 | 7e | a product module importing `crypto/keccak-sponge-core` is refused at load; one naming `sc-root` without importing it is refused | **new**, waits on `N91` and `N53`. Mutant: the core's importer list widened to every module, under which the first loads. Positive twins: the fixture root and `crypto/keccak-sponge` load. **SPEC audit:** a third negative row, a root outside the fixture importing the core, refused; its mutant, the list admitting `<root>`, under which that root loads ⚑ *2026-11-22, CP-91: waits also on `N91`'s design giving form (a) or (b); under (b) a fourth negative and its mutant join, under (a) the third covers the fixture (§8 item 3)* |
-| C6 | `E214`'s census prints `empty` for both new extents through step 4 | **new**, `E214`'s row, moved by step 1 for the core and by step 3 for the product ⚑ *CP-91: `empty` for the product through step 5; step 5 moves no pin (§8 item 1)* |
+| C6 | `E214`'s census prints `empty` for both new extents through step 4 | **new**, `E214`'s row, moved by step 1 for the core and by step 3 for the product ⚑ *CP-91: `empty` for the product through step 5; step 5 moves no pin (§8 item 1)* ⚑ *SPEC re-audit 2026-11-22: C6 reads extents through `bo-read` (`lib/evidence/blob-owner.chiral`), and a module can write its own extent marker (`records/lenses/problems.md` PRB-235, OPEN), so this row's verdict for both extents waits on PRB-235's fix, held at `records/author-calls.md:830`, as `E244`'s rows 16a and 19 do (`docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:782-793`). No other row here reads `bo-read`: 7d and 7e are load refusals.* ⚑ *SPEC re-audit 2026-11-22, **row 7f, new**, lands at step 1 for the core and grows at step 3 for the product module: the three conditions K35 leans on (§8 item 1). (i) `crypto/keccak-sponge`'s import lines are exactly `prelude/prelude`, `crypto/keccak-sponge-core`, `crypto/domain`, `crypto/keyguar`, and the core's exactly `prelude/prelude`, `crypto/keccak-p`, `crypto/keccak-state`, `crypto/keyguar` (`:324-325`, `:341-342`); (ii) every module in the resolved closure of `crypto/keccak-sponge` carries a `(cat A)` coordinate, so E161's fence refuses a crossing any of them binds (`lib/module/loader.chiral:296-301`) and the closure reaches none, the fence alone being one-directional and per module (`lib/module/loader.chiral:266-273`); (iii) held state: a module that reaches no crossing has no cell that outlives a call, prelude's 38 externs all `->` (`lib/prelude/prelude.chiral:10`), and a nullary def is a fresh value at each reference (`:299-302`), so (ii) carries it, and a precomputed block or memo is a def of no input that cannot hold a caller's bytes. The front end lists the closure's keys and paths from the resolver and the judge reads each file, `prog/gate-route.chiral`'s row R7 form (`prog/gate-route.chiral:284-287`), never `bo-read`, so PRB-235 does not reach it. Mutants: `crypto/keyix` added to the sponge's imports, red on (i); the core's coordinate made `(cat B)` with an `=>` extern added, which loads under the fence and is red on (ii) alone (`tools/test/route.sh:106-107`'s M6 and M7). A later change that breaks any of the three reddens 7f before it reaches K35's argument.* |
 
 **The gate's harness (SPEC audit).** §2's harness rows predate `E208`'s
 floor, which is built, and `records/author-calls.md:698`, which makes every
@@ -606,15 +606,15 @@ Step 5 is restated:
   arm (`docs/elements/specs/E212-output-length-security-parameter-every-SPEC.md:128`).
   It starts from `sc-root` inside the product module and absorbs
   `enc-derive`, the parent's bytes, the context and the length in that order
-  in one block. The 103 B bound and its assertion stand as §6 states them.
+  in one block. The 103 B bound and its assertion stand as §6 states them. ⚑ *SPEC re-audit 2026-11-22, the input: the encoding is `K23`'s (§1's non-goals), and `K23` subsumes `K4`'s trailing length, "The label already carries the length, so `K4`'s trailing length field is subsumed and its 103 B bound reads as label and context together" (`docs/arcs/parts/crypto-primitives-K23.md:170-175`), as `K35`'s law writes `SHAKE256(enc(u) || k(p) || x)` (`docs/arcs/parts/crypto-primitives-K35.md:199-201`). Read: it absorbs `enc-derive`, the parent's 32 B and the context, in that order, in one block, and no trailing length; `derive-bits` fixes the read. This line, `:188` and `:360` carried `K4`'s length (`docs/arcs/parts/crypto-primitives-K4.md:145`) after `K23` subsumed it.* ⚑ *SPEC re-audit 2026-11-22, timing: the parent's bytes are secret and lengths are public. The label's, the parent's, the context's and the output's lengths decide every branch and index in `absorb`, `sc-finish`, `squeeze` and the bound's assertion; no branch or index in them reads a byte's value. The byte layer is `E251`'s, whose every branch reads positions alone (`docs/elements/specs/E251-keccak-state-map-keccak-f-SPEC.md:78`), and the permutation is `E205`'s named lanes, no index and no branch on data. **Claimed:** that source form. **Not claimed:** the emitted code. Nothing checks lowered or emitted code for timing today; `crypto-primitives/K54`, the constant-time primitive, is `designed` and `unminted` (`docs/arcs/crypto-primitives-arc.md:1205`), and the emitted derivation waits on it, a named limit until then, as `E244`'s compare is (`docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:765-772`).*
 - It takes no key type and imports no `crypto/keyix`. It reads no `Secret`
   and calls no custody extern, so the custody probe of §2's row and step 5's
   first line leaves this SPEC; where `keyix` reads a root's bytes is
-  `E214`'s and `KC17`'s.
+  `E214`'s and `KC17`'s. ⚑ *SPEC re-audit 2026-11-22, the parent's length: `K23`'s encoding is injective because the key is a fixed 32 B field before the context (`docs/arcs/parts/crypto-primitives-K23.md:170-175`: one context field sits last as it is, two or more take `encode_string` on all but the last). `K36`'s key type carried the 32 B; `Bytes` does not, and `Node`'s field is `Bytes` (`docs/arcs/parts/crypto-primitives-K35.md:361-362`), so a parent of 33 B and a context one byte shorter make the input of a 32 B parent and the longer context. How `derive` holds the 32 B (a refusal arm, a fixed-width parameter, or the parent framed under `K23`'s rule, each moving the surface `E216` calls) is owed to a revisit of `K35` §7 item 2 with this SPEC, and step 5 waits on it. When it lands, check 6 gains a row: a 31 B and a 33 B parent are refused, or framed so that they differ; mutant, the hold dropped, under which `derive` over a 33 B parent `p || c0` and context `c1…` equals `derive` over `p` and `c0 c1…`.* ⚑ *SPEC re-audit 2026-11-22, what holds the secret: nothing in this module's type keeps the parent's bytes secret. `derive` receives them as `Bytes`, so their secrecy inside `derive` rests on the caller, `keyix` choosing where a node's bytes go (`docs/arcs/parts/crypto-primitives-K35.md:398`), and on row 7f's three conditions keeping the sponge from storing or emitting them (`:374`).*
 - `keccak-sponge-guar` stays `nil` through step 5: `Bytes` is no key and no
   indexed type (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:263-267`),
   so the extent names no key and owes no exit pair. C6's pinned row for
-  `crypto/keccak-sponge` stays `empty`, and step 5 moves no pin.
+  `crypto/keccak-sponge` stays `empty`, and step 5 moves no pin. ⚑ *SPEC re-audit 2026-11-22: confirmed under the census as written. It reads every `crypto/` extent; a def names a key only when a domain position holds `Key`, `Node` or an indexed type; `derive`'s domain is `DeriveUse`, `Bytes`, `Bytes`, so it names none, the extent declares no indexed output, and its one `(List KeyGuar)` def prints `empty` (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:260-280`). C6's verdict waits on PRB-235 (`:374`).*
 - The wait on `E216`'s SPEC for the import direction is dropped. Step 5
   rests on steps 1 to 3; `E207`'s `DeriveUse`, `enc-derive` and
   `derive-bits`; `E212` step 1; and `E216`'s design for the context's
@@ -622,7 +622,7 @@ Step 5 is restated:
   (`docs/arcs/parts/crypto-primitives-K35.md:404-418`).
 - Check 6's derivation rows run in the fixture over literal parent bytes and
   contexts, against `sc-root` over the literal label bytes, the parent's
-  bytes, the context and the length; the fixture imports no `keyix`. The
+  bytes, the context and the length; the fixture imports no `keyix`. ⚑ *SPEC re-audit: no trailing length (the ⚑ at `:609`); the expected side is `sc-root` over the literal label bytes, the 32 B parent and the context.* The
   mutant is §6's, `derive` leaving the label unabsorbed. If `E207` takes
   CP-90's `d-ratchet p`, "each `DeriveUse` arm" covers it.
 - What the K35 re-audit leans on in this SPEC
@@ -634,7 +634,7 @@ Step 5 is restated:
   `crypto/domain` and `crypto/keyguar`; and its defs returning values and
   holding no state. Step 5 carries the three as conditions: a step that adds
   an import, a crossing or held state to either sponge module is a revisit
-  trigger for K35 §7.
+  trigger for K35 §7. ⚑ *SPEC re-audit 2026-11-22: a trigger is a procedure and reddens nothing. Row 7f (`:374`) holds the three: the import lines of both modules pinned, every module of the closure `(cat A)`, and held state carried by the second; each with a mutant. The parent's bytes reach the core and, through it, `crypto/keccak-state` and `crypto/keccak-p`, so the conditions are the closure's and not the sponge module's alone.*
 
 The old text stays, each line marked ⚑ superseded: `:72`, `:98`, `:184`,
 `:189`, `:198`, `:343`, `:348`, `:360`, `:374`, `:479`, `:528`, `:558`. This
@@ -685,7 +685,7 @@ resolved over scratch modules then `lib:prog` and compiled by
   with nothing and keeps its name.
 - **`end` keeps its spelling and waits.** `records/author-calls.md:831` is
   `unreviewed`, held for the author. Step 3 defines the product `end` and
-  step 2's `digest` calls it, so both wait on `:831` for its name. The
+  step 2's `digest` calls it, so both wait on `:831` ⚑ *read `records/author-calls.md:831`* for its name. The
   core's `sc-end` clashes with nothing. Step 5's `derive` runs over the
   core's defs from `sc-root` and calls no product `end`.
 
@@ -694,7 +694,7 @@ Applied in place at `:34`, `:73`, `:139`, `:142`, `:146`, `:155-156`,
 `:400`, `:449`, `:477`. Where §1, §2, §6 and §7 name the entries in prose,
 at `:17`, `:69`, `:106`, `:272`, `:309`, `:412`, `:416`, `:436-443`, `:514`,
 `:522` and `:543`, they name them as they stood when written: read
-`initialize` for `start` and `pad-tail` for `finish`.
+`initialize` for `start` and `pad-tail` for `finish`. ⚑ *SPEC re-audit: and `:287`, where "finish" names the core's body, read `sc-finish`.*
 
 **3. The fixture is a door.** `E244`'s re-audit found that a fixture module
 on a core's importer list exports every def it holds, its core calls among
@@ -717,7 +717,7 @@ fixture module as the fallback. Restated in `E244`'s form
   importing the fixture module reaches `sc-root` and every core def, the
   unlabelled root among them, and nothing refuses it. The fixture's key
   resolves only on the gate's search path, which is how the front end
-  resolves and refuses nothing.
+  resolves and refuses nothing. ⚑ *SPEC re-audit 2026-11-22, the distinguisher: "from any search path but a gate's" names nothing the loader holds. The provider resolves keys to bytes and the compiler is pure, `Str` to ELF, and never sees a file or a search path (`bin/chirality-resolve.sh:5-8`); the key is the root-relative path (`:24-32` there), so a module under `tools/test/samples/e206/` gets one key whichever run put `tools/test/samples` on the path, and a gate run hands the loader nothing a product run cannot. Form (b) is unbuildable as stated. Form (a) owes the same thing: a root identity written in source is claimable by any root that writes it. `N91`'s design owes the distinguisher, something outside the module text a product build cannot supply; the tree's nearest unbuilt candidate is the check kind, "Gate fixtures and samples are checks" (`docs/decisions/decision-program-kinds.md:42-43`). If the identity is told by an in-band marker, PRB-235 reaches it, and `records/author-calls.md:830` bears on it too.*
 - **What waits.** Step 1, which lands the core, its list and the fixture,
   waits on `N91`'s design giving (a) or (b), beside the list condition at
   `:304-318`. Step 4's check 7e rows wait on the same.
@@ -726,7 +726,7 @@ fixture module as the fallback. Restated in `E244`'s form
   the keyed fixture module, refused at load. A root on the bare product path
   fails to resolve the key, which refuses nothing, so it cannot stand for
   this row. Mutant: the refusal of a samples key dropped, under which that
-  root loads.
+  root loads. ⚑ *SPEC re-audit: the row runs inside this gate, so "built outside a gate" is whatever `N91`'s distinguisher says a product build is (the ⚑ at `:720`); the row has no form until that design gives one, and under (a) the third negative's "a root outside the fixture" waits on the same.*
 - **Under (a).** The fixture module goes, the list names the fixture roots,
   and the third negative, a root outside the fixture importing the core,
   covers the case with its mutant as written.
@@ -770,7 +770,7 @@ The importer list is Java's qualified export and Rust's `pub(in path)`, as
   this SPEC's `start`.
 - `docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:831-832`:
   step 5's wait on this SPEC's rename is discharged; it waits on `:831`
-  alone.
+  alone. ⚑ *SPEC re-audit 2026-11-22: `:831` is `records/author-calls.md:831`. The first three items are already discharged in their files: `E215` `:81`, `:192` and `:328` carry CP-91 marks, `E217` `:205` reads `initialize`, and `E244` `:831-832` waits on `records/author-calls.md:831` alone.*
 - `records/author-calls.md:831`, held for the author; steps 2 and 3 wait on
   it.
 - `N91`'s design: the door's form (a) or (b), with `E206` a consumer,
@@ -780,3 +780,129 @@ The importer list is Java's qualified export and Rust's `pub(in path)`, as
 the ⚑ lines it names: `:6`, `:34`, `:72-73`, `:98`, `:139-165`, `:176`,
 `:184-198`, `:213`, `:318`, `:327`, `:343-349`, `:356-374`, `:400`, `:449`,
 `:452-458`, `:475-479`, `:528`, `:558`.
+
+## 9. SPEC re-audit, 2026-11-22 (bounded)
+
+`pipeline-audit` at SPEC level, bounded to §8 and the lines `:780-782`
+name, and any line they make false. Bundle `pack.py E206 --audit spec`,
+read in the working tree at `3eb979a6`. **Verdict: PASS after 17 fixes.**
+No author-tier FLAG blocks. Lines 1 to 782 keep their numbers; every fix
+is a ⚑ inside its line, at `:139`, `:142`, `:213`, `:356`, `:366`, `:374`,
+`:609`, `:613`, `:617`, `:625`, `:637`, `:688`, `:696`, `:720`, `:729`
+and `:773`. No cited line moves.
+
+**The charter.**
+
+1. **Citation truth.** These resolve as §8 states them: K35 `:364-402`,
+   `:398`, `:404-417`, `:699-781`, `:753`; CP-88 to CP-90 at
+   `records/crypto-primitives.md:805-831`; `E244` `:807-833`, `:905-949`,
+   `:1008-1015`, `:1057-1061`; `E214` `:263-267`, `:272-273`; `E212`
+   `:128`; `E354` `:74` (`pad` is a decoder answer); the translation's row 4
+   at `:260`; `records/author-calls.md:121` rules 1 and 5; `init` at
+   `prog/demo/tomodachi.chiral:112`; KECCAKSUM:201, :206, :207, :209, :214,
+   KECCAKREF:144, :222 and SPONGEFUNCS:369 in their pins. `E217`
+   `:217-225` is row 1b, `:255` its gate row, `:114` names this SPEC's
+   route and no other, `:221-222` reads check 6 by name, and the name agrees
+   with §4's and §6's row 6 at `g-seam-name`. Two bare `:831` cites into
+   `records/author-calls.md` gain their path (`:688`, `:773`). Every other
+   bare cite in §8 is into this file. No probe is named `P` and a digit.
+2. **Code-forces honesty.** Probe 5 re-run from copies in this run's
+   scratch at `3eb979a6`: a root importing `surface/data` and a module
+   defining `finish` fails at the label stage, "duplicate label (an object
+   def collides with the linked runtime): finish"; probe 6 (`initialize`
+   beside `surface/data`) exits 4; a new twin, `pad-tail` beside
+   `surface/data`, exits 5. `initialize`, `pad-tail` and every other
+   top-level name §6 and §8 give (`absorb`, `squeeze`, `digest`, `derive`,
+   the `sc-` defs, the six records, both guarantee lines) are defined
+   nowhere in `lib/`, `prog/` or `tools/test/`; `end` occurs there only as
+   local `let` binders. Three claims did not hold as written:
+   - **The derivation's input.** §8 kept `K4`'s trailing length, which
+     `K23`, the encoding's owner, subsumes into the label
+     (`docs/arcs/parts/crypto-primitives-K23.md:170-175`); `K35`'s law agrees.
+     FIX at `:609` and `:625`.
+   - **The parent's 32 B.** `K23`'s input is injective because the key is a
+     fixed 32 B field; `Bytes` does not carry it. How `derive` holds it is a
+     surface choice `E216` calls, owed to a revisit of K35 §7 item 2, and
+     step 5 waits on it; the row and mutant are written for when it lands
+     (`:613`).
+   - **Form (b).** The loader never sees a search path
+     (`bin/chirality-resolve.sh:5-8`), so "refused from any search path but a
+     gate's" has no input to read, and (a)'s root identity has the same gap.
+     `N91`'s design owes the distinguisher (`:720`, `:729`).
+3. **Plan sizing.** Since the SPEC audit, step 1 lands the core alone, so
+   its bodies are `sc-finish` and `sc-end`, and step 1 does not wait on
+   `records/author-calls.md:831` (`:139`, `:142`). Steps 2 and 3 name that
+   wait (`:156`, `:163`, `:358`, `:688`); step 4's rows run on step 3's
+   product records and wait through it; step 5 calls no product `end`.
+   The build order 1, 3, 2, 4, 5 (`:400-401`) is unchanged.
+4. **Gate soundness.**
+   - **K35's three conditions had no row.** §8 made them a revisit trigger,
+     which reddens nothing. Row 7f (`:374`) pins both modules' import lines
+     and requires `(cat A)` on every module of the closure, with a mutant
+     for each; held state is carried by the second (`:637`).
+   - **A rename slipped onto a gate row.** The empty-tail padding mutant
+     named the product `pad-tail`, which checks 1 to 3 never reach; it edits
+     `sc-finish` (`:366`).
+   - **C6 reads `bo-read`.** It inherits PRB-235 and waits on
+     `records/author-calls.md:830` (`:374`). No other row reads extents: 7d
+     and 7e are load refusals.
+   - **Unchanged by §8:** rate 136, `0x1F`, `0x80`, `0x9F` at 135 B; the
+     rows at 0, 134, 135 and 136 B; multi-block and the squeeze past a block;
+     the `0x01` and `0xF8` bit-order mutants; the native judge over `E248`'s
+     `pin-open`; check 6 as `K23`'s row with literal label bytes.
+5. **Residue.** Every `E#` named is minted. `N53` is `E331`; `N54`, `N91`
+   and `K54` are unminted rows, named as such.
+
+**The brief, point by point.**
+
+1. **`derive` key-free.** It holds as `E214`'s census is written: the
+   census reads every `crypto/` extent, `derive`'s domain holds no key and
+   no indexed type, and the extent prints `empty` (`:617`). The three
+   conditions:
+   - `(cat A)` with no crossing: held by row 7f (ii), over the whole
+     closure, because the parent's bytes reach the core, `crypto/keccak-state`
+     and `crypto/keccak-p`, and E161's fence is per module
+     (`lib/module/loader.chiral:266-273`).
+   - imports fixed: held by row 7f (i), for both modules.
+   - no held state: carried by 7f (ii). Without a crossing a module has no
+     cell that outlives a call. Prelude's externs are all `->`, and a
+     nullary def is a fresh value at each reference.
+   No step adds a crossing, an import beyond the pinned sets, or a cached
+   value. The secrecy of the parent's bytes inside `derive` rests on the
+   caller and on 7f, and on nothing in this module's type (`:613`).
+2. **Timing.** Lengths are public and decide every branch and index. No
+   branch reads a byte's value: `E251`'s branches read positions alone.
+   Claimed: the source form. The emitted code waits on `K54` (`:609`).
+3. **Names.** Consistent after the fixes at `:139`, `:142`, `:213`,
+   `:356`, `:366` and `:696`. Every bare `start` or `finish` left is in a ⚑
+   note, a quotation, the probe text, or a prose line §8 lists.
+4. **The fixture door.** (b) as stated is unbuildable. Nothing the loader
+   receives tells a gate run from a product run, and `N91`'s design owes the
+   distinguisher (`:720`). Steps 1 and 4 already wait on `N91`'s design.
+5. **Citations.** As charter item 1.
+6. **Consistency.** As charter item 4, last bullet. The one slip was the
+   mutant at `:366`.
+7. **Waits.** As stated in the SPEC, plus three:
+   - C6 on PRB-235 (`records/author-calls.md:830`);
+   - step 5 on the parent's 32 B hold;
+   - step 1 off `records/author-calls.md:831`.
+   No step rests on `records/author-calls.md:825`.
+
+**Prior art.** The fixed-width-field-then-framed-tail encoding is SP
+800-185's `encode_string` (AUSP800185:479, pinned through `K23`). Constant
+time by form is `K54`'s first mechanism as the arc states it. The
+qualified-export precedents stay as §6 records them: from memory,
+unpinned, and owed. No query ran in this audit.
+
+**FLAGs (author tier).** None blocking. Question 17's veto and
+`records/author-calls.md:831` stay with the author, unanswered here.
+
+**Owed outside this file.**
+- **`E216`'s SPEC** (in flight): its T2 pinned bytes and its drift note
+  (`docs/elements/specs/E216-derivation-hierarchy-key-held-by-SPEC.md:86`,
+  `:196-197`) read the sponge's input with a trailing length. They follow
+  `:609`.
+- **A revisit of K35 §7 item 2 with this SPEC:** how `derive` holds the
+  parent's 32 B.
+- **`N91`'s design:** the distinguisher between a gate run and a product
+  run, under (a) and under (b).
