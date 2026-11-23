@@ -6,7 +6,7 @@ kind: law
 origin: new
 req: 4, 6
 status: draft
-updated: 2026-11-19
+updated: 2026-11-23
 ---
 
 # lowering-and-emit/LE58: the program grain, a profile's placement requirement checked at the entry
@@ -428,12 +428,12 @@ here.
 (placement (secrets registers)          ; or memory
            (observer sealed             ; or open
              (admit namespace-owner     ; optional, under sealed only
-                    starting-party)))
+                    starting-party hibernation unannounced-power)))
 ```
 
 - Each axis appears at most once, in either order, and either may be
   omitted. `(admit …)` appears at most once, only inside `(observer sealed …)`,
-  and holds one or both atoms, each once. Refusals at parse, each with its own
+  and holds one to four atoms, each once. Refusals at parse, each with its own
   message beside `mf-memory-unknown`: `mf-placement-shape` (a malformed clause,
   `admit` under `open` included), `mf-placement-axis` (an unknown axis),
   `mf-placement-value` (an unknown value or admission), `mf-placement-repeat`
@@ -442,14 +442,14 @@ here.
   `PlaceDecl := (place-decl (secrets (Maybe SecAx)) (observer (Maybe ObsAx)))`,
   `SecAx := sx-registers | sx-memory`,
   `ObsAx := (ob-sealed (admits (List Admit))) | ob-open`,
-  `Admit := ad-namespace-owner | ad-starting-party`.
+  `Admit := ad-namespace-owner | ad-starting-party | ad-hibernation | ad-unannounced-power`, the last two §10b.
 - **The admissions.** Each names a position, never an identity: the seal
   checks nothing about who holds it, since any name it could read is
   spoofable by mapping (`decision-seal-user-namespace.md` §8, first row).
   `namespace-owner` admits the owner of the user namespace the image runs in:
   PG6 step 1b does not run. `starting-party` admits the party that starts the
   program and the window before step 1, and so a readable install: steps 0 and
-  0b do not run. Every other step and refusal holds under either. Two atoms
+  0b do not run. `hibernation` and `unannounced-power` skip steps 3b and 3c (§10b). Every other step and refusal holds under each. Two atoms
   in a list over two more `observer` values, since the two compose
   (a rootless container states both) and P6 (`PRINCIPLES.md:222-224`) cuts
   the four-value spelling that enumerates their products.
@@ -503,7 +503,7 @@ and J.
   owed to `E336` (§7).
 - **PG5, the sealed entry.** Under `(observer sealed …)`:
   - (a) emit builds `seal-entry`, a `TIFn` at `cv-own` of arity one whose
-    code loads the meet's two admission flags as constants, calls
+    code loads the meet's four admission flags as constants, calls
     `nb-seal` on them and tail-calls the program's entry, and makes it the
     image's entry label; the stub is unchanged, and `E334`'s C4 and C5 and
     `E263`'s rule 5 hold for it as for any entry;
@@ -575,7 +575,7 @@ and J.
     classifies it.
 - **PG6, the seal routine.** `nb-seal`, a hand function in `sys.chiral` until
   `LE56`'s blocks type it, then a block at `(cat B) (alt lower)`. It takes the
-  two admission flags, runs on the arena the stub initialized, calls only
+  four admission flags, runs on the arena the stub initialized, calls only
   registered crossings, and in this order:
   0. unless `starting-party` is admitted: read `PR_GET_DUMPABLE` through
      `nb-sys-get-dumpable` and refuse 1, `seal-window`. The kernel starts at
@@ -638,7 +638,7 @@ and J.
      remount.
   3. read `/proc/sys/kernel/perf_event_paranoid`; an absent file means no
      perf support (LXPERFOPEN2:3629-3631) and passes; a value below 1 exits
-     `seal-perf`.
+     `seal-perf`. Then step 3b, hibernation ruled out for the boot, and step 3c, the firmware memory-overwrite request in force (§10a).
   4. `memfd_secret(0)` through `nb-sys-memfd-secret`, then
      `nb-sys-ftruncate` to one page, map it through
      `nb-sys-mmap-shared-page`, and `nb-sys-close` the descriptor. The mapping
@@ -653,8 +653,8 @@ and J.
      `/dev/snapshot` open, before it syncs and freezes, and `memfd_secret`
      does not test for a hibernation in progress, so one already past its
      check when this step runs freezes the process and writes it; no step can
-     see that (FD-223 §3, `records/findings.md:6473`). §5c's hibernation row
-     names the window and question 25 holds its handling.
+     see that (FD-223 §3, `records/findings.md:6473`). Step 3b closes that
+     window by refusing a host that can hibernate (question 25, §10a).
   Each exit writes one line to fd 2 naming the step and calls
   `nb-sys-exit-group` with a code distinct from every code the stub, the
   runtime, the arena and the launcher already use, each meaning one cause,
@@ -759,7 +759,7 @@ column names what a profile's declaration changes.
 | a caller who controls the launcher's process state: environment, arguments, descriptors, limits, signals, timers, namespaces | §5f's second table, class by class | | |
 | an observer holding `CAP_SYS_PTRACE`, `CAP_PERFMON` or root; a crash dump; `/proc/kcore` | limit: OS-trusted at rung 1 | ring 0 is chirality's; firmware and the die remain `KC95`'s | |
 | swap: pages written to disk, a cgroup's memory pressure included | `reg` words: none in any page (`E336` V2, `E301` O10). `mem` content: refused by PG4. The secretmem page is locked (LXSECRETMEMC:133) | the same | `memory`: admitted; that content's custody is `key-custody/KC89`'s masked window (`key-custody-arc.md:615`); a locked arena is infeasible as the stub lays it out (p6) |
-| a hibernation image: every saveable page of RAM, each frozen task's kernel stack and the secretmem pages included, where that task's user registers sit by FD-190, written in plaintext with an unkeyed CRC32 at most (FD-223 §1, §2; the registers an inference across FD-190 and the selector) | refused for every hibernation whose check runs after PG6 step 4: the inhibit holds while the process lives, and a kernel that refuses `memfd_secret` exits `seal-hibernate`. A hibernation already past its check when step 4 runs is not refused: in `hibernate()`'s notifier or sync phase, or through a `/dev/snapshot` a root tool holds open, whose ioctls need `CAP_SYS_ADMIN` (LXPWRUSERC:266), it freezes the process and writes its registers, memory and secretmem page, and the seal cannot see it (FD-223 §3). Only root, or a root daemon acting on a request the host's policy admits, starts a hibernation. A named limit at rung 1 beside H5's race, its handling question 25 | the same | `open`: a limit |
+| a hibernation image: every saveable page of RAM, each frozen task's kernel stack and the secretmem pages included, where that task's user registers sit by FD-190, written in plaintext with an unkeyed CRC32 at most (FD-223 §1, §2; the registers an inference across FD-190 and the selector) | refused: PG6 step 3b runs the image only on a host where hibernation cannot run for the boot (§10a), so neither a hibernation checked after step 4 nor one already past its check when step 4 runs (in `hibernate()`'s notifier or sync phase, or through a `/dev/snapshot` a root tool holds open, LXPWRUSERC:266; FD-223 §3) reaches the process; step 4's inhibit stays, and a kernel that refuses `memfd_secret` exits `seal-hibernate`. Root can forge the readouts through the mount namespace, inside rung 1. The warm reset that carries RAM into the next boot is §10f's | the same | `hibernation`: the window FD-223 §3 names, admitted (§10b); `open`: a limit |
 | the kernel's register save area at a syscall, an interrupt, an NMI or an SMI | limit: `E336` V5 zeroes the dead secrets before each syscall; an interrupt is unpredictable (FD-190, FD-131, FD-210) | `ownership-and-trust/O14`'s critical sections, the NMI and SMI excepted (FD-131 (a)) | |
 | a signal handler frame written to the user stack | holds: no handler is ever entered (`sys.chiral` `nb-signal-t`, `LE55.md` §2) | | |
 | a program that undoes its own seal: dumpable set back, credentials changed, `PTRACE_TRACEME`, the secretmem page replaced by `mmap` with `MAP_FIXED` (m4) or unmapped (m4b), either of which releases the file and the hibernation inhibit (LXSECRETMEMC:117-119) | refused at compile: PG5 (c). The `mmap` crossing is outside `seal-safe-crossings` and rows 9 and 11 outside `seal-safe-rows`; the pools' crossings place a pool by the kernel and unmap only its own range | | |
@@ -789,7 +789,7 @@ refuses a host that can hibernate.*
 | `pg-unsealed` | PG5 (b), at emit | the entry label found |
 | `pg-relax` | PG5 (c), at emit | the crossing outside `seal-safe-crossings`, or the row outside `seal-safe-rows` and its number, and the function that reaches it |
 | `pg-launch-path`, `pg-launch` | PG8 (a) and (d), at the launcher's emit | the path; the entry label or the crossing outside the launcher set |
-| `seal-window`, `seal-provenance`, `seal-group`, `seal-dumpable`, `seal-userns`, `seal-userns-unread`, `seal-proc`, `seal-traced`, `seal-perf`, `seal-hibernate` | PG6, at run, before the program's first instruction | the step, on fd 2, and an exit code per cause |
+| `seal-window`, `seal-provenance`, `seal-group`, `seal-dumpable`, `seal-userns`, `seal-userns-unread`, `seal-proc`, `seal-traced`, `seal-perf`, `seal-hibernate-host`, `seal-hibernate-unread`, `seal-power-mor`, `seal-power-mor-unread` (§10c), `seal-hibernate` | PG6, at run, before the program's first instruction | the step, on fd 2, and an exit code per cause |
 | `launch-open`, `launch-provenance`, `launch-exec` | PG8 (b), at run, before the image's `execve` | the cause, on fd 2, and an exit code per cause |
 
 ### 5e. Decisions
@@ -798,13 +798,13 @@ refuses a host that can hibernate.*
 |---|----------|-------------|-------------------|
 | 1 | Where the requirement is stated | RESOLVED: Shape A | class 2 of `decision-profiles.md:105-108`, `(total)`'s precedent; B waits on conformance (`docs/banks/profile.md:146-157`) |
 | 2 | How the seal reaches the process | RESOLVED: M2 | the seal precedes the program's first instruction, under H7, as code a judge reads; a profile selects modules (`decision-profiles.md` §"The decision") |
-| 3 | The vocabulary | RESOLVED: two axes, `secrets` and `observer`, two values each, and under `sealed` an admission list of two positions, `namespace-owner` and `starting-party` | the program level of `E336`'s `reg` and `mem` rungs (`LE55.md` §5d row 1), and the observer paths of §5c; "A requirement names the minimum rung per axis it needs" (`PRINCIPLES.md:194-196`). The admissions are `decision-seal-user-namespace.md` §6 (e) and `decision-seal-entry-window.md` §5 (f), which leave the spelling here (§7 and §6 of each); a list over enumerated values by P6, since the two compose; no atom reads as an identity check (`decision-seal-user-namespace.md` §8) |
+| 3 | The vocabulary | RESOLVED: two axes, `secrets` and `observer`, two values each, and under `sealed` an admission list of four positions, `namespace-owner`, `starting-party`, `hibernation` and `unannounced-power` (the last two §10b) | the program level of `E336`'s `reg` and `mem` rungs (`LE55.md` §5d row 1), and the observer paths of §5c; "A requirement names the minimum rung per axis it needs" (`PRINCIPLES.md:194-196`). The admissions are `decision-seal-user-namespace.md` §6 (e) and `decision-seal-entry-window.md` §5 (f), which leave the spelling here (§7 and §6 of each); a list over enumerated values by P6, since the two compose; no atom reads as an identity check (`decision-seal-user-namespace.md` §8) |
 | 4 | The default where no profile states an axis | RESOLVED: the strongest value when the image holds a secret, `sealed` with no admission; none when it holds none | `PRINCIPLES.md:126-129`, stated for the canonical profile at `docs/decisions/decision-ceremony.md:64-66` and applied outside a ceremony by `records/author-calls.md:758` (§5a); no image changes until `crypto-primitives/K68` makes a label |
 | 5 | Several profiles | RESOLVED: the strongest stated value per axis; between `sealed` values, the admissions all of them state | `compile-front.chiral:413-418`; `decision-seal-user-namespace.md` §7 |
 | 6 | `open`, `memory` or an admission beside a secret | RESOLVED: admitted as declarations | `decision-profiles.md:42-45`; the stance measurement and debugging need (`step-count.py:62`); the two admissions by the decisions of question 3 |
 | 7 | A host with no `/proc` | RESOLVED: the seal fails closed | `PRINCIPLES.md:126-129`, `decision-ceremony.md:64-66`; the tracer check has no other source; `open` is the declaration that runs there |
 | 8 | A host whose `perf_event_paranoid` admits unprivileged CPU-wide sampling | RESOLVED: the seal refuses to run | such a sampler is an unprivileged observer of the registers, inside the rung-1 claim |
-| 9 | Hibernation | RESOLVED for every hibernation whose check runs after PG6 step 4: inhibited for the life of a sealed process through `memfd_secret`, failing closed on a kernel that refuses it. One already past its check is question 25 | `PRINCIPLES.md:126-129`, `decision-ceremony.md:64-66`. The cost lands on the host: it cannot hibernate while a sealed program runs, and a kernel before 6.5 without `secretmem.enable` cannot run one (LXMEMFDSEC2:138-143) |
+| 9 | Hibernation | RESOLVED for every hibernation whose check runs after PG6 step 4: inhibited for the life of a sealed process through `memfd_secret`, failing closed on a kernel that refuses it. One already past its check is closed by step 3b, question 25 | `PRINCIPLES.md:126-129`, `decision-ceremony.md:64-66`. The cost lands on the host: it cannot hibernate while a sealed program runs, and a kernel before 6.5 without `secretmem.enable` cannot run one (LXMEMFDSEC2:138-143) |
 | 10 | `mem` content in swap and hibernation under `memory` | DEFERRED(`key-custody/KC89`) | its masked window keeps memory content under a register-held keystream (`key-custody-arc.md:615`); p6 measures the lock infeasible as the arena stands |
 | 11 | The kernel's register copy, the privileged observer, the full observer | DEFERRED(`ownership-and-trust/O14`, `key-custody/KC62`, `key-custody/KC95`) | rung 2 and the hardware observer are theirs (§5c) |
 | 12 | What the entry's record and the composed `kept` sets give a requirement (`LE54.md:411`) | RESOLVED: nothing beyond C5 | C5 fixes the entry at `cv-own` (`LE54.md:358-362`); `kept` is internal to C3's composition, and no observer path of §5c reads it |
@@ -820,10 +820,10 @@ refuses a host that can hibernate.*
 | 22 | The sealed image's provenance (`LE66`) | RESOLVED: root's install in a root-only chain, checked by the launcher on the descriptor it executes, witnessed by step 0b under (g)'s predicate | `lowering-and-emit-LE66.md` §5, question 9 selecting §5a's left column; Shapes A, D and E stay as `LE66` disposed them (its questions 3 to 5) |
 | 23 | The group database and subordinate ranges the install must keep the launcher's group out of | DEFERRED(`ownership-and-trust/O15`) | `:790`'s condition (iii), extended to the group database (PG8 (e)); the seal cannot read either honestly, and the install step is the one party that writes them |
 | 24 | The launcher's `nosuid` mount test (`LE66` Shape C) | RESOLVED: dropped | the kernel's own three-part test governs under (g) (LXNAMESPACEC:5722-5723, FD-215), and `ST_NOSUID` reports one part; P6 |
-| 25 | A hibernation already past the kernel's check when PG6 step 4 runs (FD-223 §3) | NEEDS-AUTHOR. Until ruled, a named limit at rung 1 (§5c) | No step closes the window: FD-223 found no recheck after the freeze and no in-progress state a process reads; the exclusive gate a hibernation holds (LXHIBERNATEC:80-84, `:760`) is reached from user space only by opening `/dev/snapshot` (LXPWRUSERC:58), a root tool's device whose ioctls need `CAP_SYS_ADMIN` (`:266`). (a) The limit stands: the canonical promises no hibernation whose check runs after step 4, and the window is root's or the host policy's. (b) The canonical refuses a host that can hibernate, and a third admission, `(admit hibernation)`, runs there with every other step, step 4 included, naming the window as the one exposure it admits: before step 4 the seal reads only host state that cannot lapse while it runs, and runs when `/sys/power/disk` is absent (no hibernation built in, LXHIBERNATEC:1355-1360), `nohibernate` or `hibernate=no` is on `/proc/cmdline` (`:1391-1393`, `:1422-1425`), or lockdown is at integrity or above (`:95`); else a cause of its own. `/sys/power/disk`'s `[disabled]` (`:1129-1130`) cannot serve, since another process's secretmem file also writes it (`:96`). (c) As (b) with no admission, so such a host runs only `open`. **Recommended (b):** the shape of `:790`'s (f) and question 8's host refusal, `records/author-calls.md:612`'s most hardened handling with the rest kept under the admission; (c) loses steps 0 to 4 on a host that hibernates, which `decision-seal-entry-window.md` §5 refused for (a) with `open`. Its cost lands on hosts: every one that can hibernate and runs no lockdown refuses a sealed program until its boot or its profile says otherwise. A third atom changes question 3's vocabulary and what the canonical requires of a host, which no ruling covers |
+| 25 | A hibernation already past the kernel's check when PG6 step 4 runs (FD-223 §3) | RESOLVED: the canonical seal refuses, before step 4, a host that can hibernate (step 3b, `seal-hibernate-host`, `seal-hibernate-unread`) and a host whose firmware memory-overwrite request is not in force (step 3c, `seal-power-mor`, `seal-power-mor-unread`); `(admit hibernation)` and `(admit unannounced-power)` skip one each, every other step kept; the `login1` requirement is `LE98`'s step 5e under the second atom (§10) | ruled 2026-11-22, `records/author-calls.md:803` (b) full-featured, with FD-225's readings; `lowering-and-emit-LE98.md` §5e question 9, settled 2026-11-23 by `:605`, `:612` and `:803` (`LE98.md:518`). Host states read correctly (§10a): hibernation compiled out (`/sys/power/state` present, `/sys/power/disk` absent), `nohibernate` or `hibernate=no` before the first `--` under the kernel's quote rule, lockdown at integrity or above with `lockdown` in `lsm`; `ClearMemory` set in `MemoryOverwriteRequestControl`. Every check resets to safe (`:821`, §10d). Cost, measured: shredtower refuses at both steps (probe m5) |
 
-Question 25 is the author's. 16 and 17 are settled, and 18 to 24 follow
-from settled documents and the principles cited.
+16, 17 and 25 are settled by rulings (25 by `:803` with `LE98`'s question 9),
+and 18 to 24 follow from settled documents and the principles cited.
 
 ### 5f. Position sweep: the process image read from outside
 
@@ -847,7 +847,7 @@ moved since Shard 10 was written is owed to it (§7).
 | a proc file or `process_vm_readv` reads another process's memory or registers | 200 (`:174`), 497 (`:427`) | open (p1) | gate: the gid comparison and PG6 step 1, row X2 |
 | a performance sampler reads user registers | 200 (`:174`) | per-pid by the access check; CPU-wide, cgroup-scoped included, by `perf_event_paranoid`; an event opened before the seal keeps sampling (p9) | gate: PG6 steps 1 and 3, row X6; the earlier event by construction, as above |
 | a secret stored in memory that is not locked, paged to swap | 591 (`:506`) | every vreg has a slot today (`lib/lowering/x64/mach.chiral:7-9`) | type: `E336` keeps `reg` words out of pages; gate: PG4 refuses `mem`; `KC89` under `memory` |
-| a power-state transition writes RAM and registers to disk | 1272 (`:860`) | no inhibition; the image plaintext, an unkeyed CRC32 at most (FD-223 §2) | gate: PG6 step 4, row X5, for a hibernation whose check runs after it; one past its check before it, a named limit, question 25 (FD-223 §3); a limit where the declaration is `open` |
+| a power-state transition writes RAM and registers to disk | 1272 (`:860`) | no inhibition; the image plaintext, an unkeyed CRC32 at most (FD-223 §2) | gate: PG6 step 3b, rows H1 to H5 (§10g), refusing a host that can hibernate, and step 4, row X5, for a hibernation checked after it; admitted under `hibernation`; a limit where the declaration is `open` |
 | the kernel's register copy at an entry | 316 (`:275`) | FD-190, FD-210 | limit at rung 1; `O14` at rung 2 |
 | a process undoes its own protection by a credential or `prctl` call, or by replacing or unmapping the mapping that holds its hibernation inhibit | 270 (`:232`) | no credential or `prctl` crossing registered; the `mmap` crossing and rows 9 and 11 are (`target-linux.manifest:27`, `:29`), and `MAP_FIXED` over a secretmem page removes it (m4) | gate: PG5 (c), refused by absence from the two seal-preserving lists, rows C3 and C8 |
 | a process hands its own memory out by a descriptor | 669 (`:570`) | `nb-sys-send-fd` registered (`target-linux.manifest:40`) | type for `reg` words; PG4 for `mem`; limit for the program's own effect |
@@ -915,9 +915,9 @@ privileged group.
 - **Band:** `UNASSIGNED`. The arc holds no reserved block
   (`docs/arcs/lowering-and-emit-arc.md` frontmatter).
 - **Catalog row:**
-  `| E<NN> | **A program states where its secrets may live and who may watch it, and a sealed image is entered only through a launcher that checks its install**: the program grain of placement. A profile clause (placement (secrets registers or memory) (observer sealed or open)) states the requirement, sealed taking an admission list of two positions, namespace-owner and starting-party; several profiles meet at the strongest, keeping the admissions all of them state; an axis no profile states takes the strongest value when the image holds a secret and none otherwise. At emit E336's sec-census is joined over the image: under registers a mem label anywhere is refused (pg-mem); under sealed the image's entry is a generated seal-entry calling nb-seal with the meet's admissions before the program's first instruction (pg-unsealed), and a sealed image reaches no crossing or registry row outside the seal-preserving set, two lists in the target registry judged by a call walk from the entry, which ptrace, a general prctl, the general set*id calls and a general mmap and munmap stay out of, so a sealed program has no mmap crossing and keeps its pools (pg-relax). nb-seal refuses an image the kernel entered dumpable, refuses an image not entered through a set-group-id transition from a root install, gives the launcher's group up, makes the process undumpable, refuses a non-initial user namespace, a tracer already attached, a host whose perf_event_paranoid admits unprivileged CPU-wide sampling or with /proc unreadable, and holds a memfd_secret page for its lifetime so no hibernation the kernel checks after that can start, one already past its check a named limit; the admissions skip the namespace step or the two entry steps. A launcher emitted per sealed image, set-group-id root, walks its fixed path from / on O_PATH descriptors, refuses a chain or image root did not install, and execveats the descriptor it checked with a fixed argv and an empty environment (pg-launch at emit). Each failure exits with its own code. Every path from a process image to an outside observer is refused, declared, or named as a limit | law | Linux's ptrace access mode check and PR_SET_DUMPABLE (TRCPTRACE, FD-169, FD-207); the kernel's set-id rule at execve (LXCOMMONCAP, FD-211); OpenSSH's platform_disable_tracing and its set-group-id note; dbus's group-gated activation helper; Chromium's set-user-id sandbox helper; OpenSSH's safe_path; memfd_secret's hibernation inhibit | IMPL | records/author-calls.md:769's program grain under :776, with :789 and :792 settled and :790 ruled (f) with (g): E336 keeps a secret word out of the program's pages and zeroes what it leaves in registers, and the process image still reached any same-uid observer through a core, a tracer, the proc files, a sampler, a hibernation image and whatever was set up before the program ran. The profile names the requirement, the image's composed facts are checked against it, the kernel refuses a set-group-id entry to a watched launcher, and the entry seals the process before any program code runs. Holds at rung 1 against observers short of the OS, with root's install trusted; the kernel's copy is O14's, the full observer KC95's, the install step O15's. Designed by lowering-and-emit/LE58, folding LE66 | SH |`
+  `| E<NN> | **A program states where its secrets may live and who may watch it, and a sealed image is entered only through a launcher that checks its install**: the program grain of placement. A profile clause (placement (secrets registers or memory) (observer sealed or open)) states the requirement, sealed taking an admission list of four positions, namespace-owner, starting-party, hibernation and unannounced-power; several profiles meet at the strongest, keeping the admissions all of them state; an axis no profile states takes the strongest value when the image holds a secret and none otherwise. At emit E336's sec-census is joined over the image: under registers a mem label anywhere is refused (pg-mem); under sealed the image's entry is a generated seal-entry calling nb-seal with the meet's admissions before the program's first instruction (pg-unsealed), and a sealed image reaches no crossing or registry row outside the seal-preserving set, two lists in the target registry judged by a call walk from the entry, which ptrace, a general prctl, the general set*id calls and a general mmap and munmap stay out of, so a sealed program has no mmap crossing and keeps its pools (pg-relax). nb-seal refuses an image the kernel entered dumpable, refuses an image not entered through a set-group-id transition from a root install, gives the launcher's group up, makes the process undumpable, refuses a non-initial user namespace, a tracer already attached, a host whose perf_event_paranoid admits unprivileged CPU-wide sampling or with /proc unreadable, a host that can hibernate unless hibernation is compiled out, nohibernate or hibernate=no precedes the command line's --, or lockdown at integrity or above is active, and a host whose firmware memory-overwrite request is not set, then holds a memfd_secret page for its lifetime so no hibernation the kernel checks after that can start; the admissions skip the namespace step, the two entry steps, the hibernation readout or the overwrite readout. A launcher emitted per sealed image, set-group-id root, walks its fixed path from / on O_PATH descriptors, refuses a chain or image root did not install, and execveats the descriptor it checked with a fixed argv and an empty environment (pg-launch at emit). Each failure exits with its own code. Every path from a process image to an outside observer is refused, declared, or named as a limit | law | Linux's ptrace access mode check and PR_SET_DUMPABLE (TRCPTRACE, FD-169, FD-207); the kernel's set-id rule at execve (LXCOMMONCAP, FD-211); OpenSSH's platform_disable_tracing and its set-group-id note; dbus's group-gated activation helper; Chromium's set-user-id sandbox helper; OpenSSH's safe_path; memfd_secret's hibernation inhibit; the kernel's hibernation states read before the program runs (FD-225); the TCG memory-overwrite request as the kernel's RESET_ATTACK_MITIGATION sets it | IMPL | records/author-calls.md:769's program grain under :776, with :789 and :792 settled and :790 ruled (f) with (g), :803 ruled (b): E336 keeps a secret word out of the program's pages and zeroes what it leaves in registers, and the process image still reached any same-uid observer through a core, a tracer, the proc files, a sampler, a hibernation image and whatever was set up before the program ran. The profile names the requirement, the image's composed facts are checked against it, the kernel refuses a set-group-id entry to a watched launcher, and the entry seals the process before any program code runs. Holds at rung 1 against observers short of the OS, with root's install trusted; the kernel's copy is O14's, the full observer KC95's, the install step O15's. Designed by lowering-and-emit/LE58, folding LE66 | SH |`
 - **Ledger row:**
-  `| E<NN> | lower-level | design | Program placement and the sealed entry: the (placement …) clause with its admission list in parse.chiral and four refusals; Profile's placement field in kernel.chiral and its five match sites; placement-manifest in compile-front.chiral; at emit the census join over E336's sec-census, pg-mem, the seal-entry wrapper, pg-unsealed and pg-relax in compile-emit.chiral; the launcher's emit, launch-entry and pg-launch-path and pg-launch; nb-seal (steps 0, 0b, 0c, 1, 1b, 2, 3, 4) and nb-launch with eleven new fixed-argument crossings in sys.chiral; their rows, the two seal-preserving lists (seal-safe-crossings, seal-safe-rows) and the launcher set in target-linux.manifest; the program grain's paragraph in lower.md | SH |`
+  `| E<NN> | lower-level | design | Program placement and the sealed entry: the (placement …) clause with its admission list in parse.chiral and four refusals; Profile's placement field in kernel.chiral and its five match sites; placement-manifest in compile-front.chiral; at emit the census join over E336's sec-census, pg-mem, the seal-entry wrapper, pg-unsealed and pg-relax in compile-emit.chiral; the launcher's emit, launch-entry and pg-launch-path and pg-launch; nb-seal (steps 0, 0b, 0c, 1, 1b, 2, 3, 3b, 3c, 4) and nb-launch with eleven new fixed-argument crossings in sys.chiral; their rows, the two seal-preserving lists (seal-safe-crossings, seal-safe-rows) and the launcher set in target-linux.manifest; the program grain's paragraph in lower.md | SH |`
 - **The gate**, a new phase numbered at SPEC. Every executed row runs the
   program and its observer at one unprivileged uid through `setpriv` with its
   groups cleared, the image and launcher installed by the suite as root in a
@@ -928,7 +928,7 @@ privileged group.
   step 1 removed.
   - **Parse rows P1 to P6**, in `tools/test/profile-target.sh`'s pattern, each
     with a run mutant: the clause accepted with both axes, with one, in either
-    order, with one and two admissions; each of the four refusals, `admit`
+    order, with one to four admissions; each of the four refusals, `admit`
     under `open` among the shape refusals.
   - **Compile rows C1 to C8**, each with a mutant that removes its check and
     reddens it: a hand-set `rung-mem` label refused under a default
@@ -974,7 +974,7 @@ privileged group.
     X14, the launcher run with `LD_PRELOAD`, `PATH` and a long argv set
     leaves the image an empty `/proc/<pid>/environ` and a `cmdline` of the
     fixed path, read as root;
-    X15, the launcher run under `no_new_privs` exits `launch-exec` (C3).
+    X15, the launcher run under `no_new_privs` exits `launch-exec` (C3). H1 to H5, M1, M2 and R2 (§10g) gate the host readouts.
   - **Provenance rows V1 to V5**, from `LE66` §6, each with its mutant: V1,
     an image owned by the running uid at 0111 in the launcher's place is
     refused `launch-provenance`, and executed directly exits
@@ -1045,12 +1045,12 @@ Every `E#` named here is minted. `LE56`, `LE66`, `K68`, `KC62`, `KC75`,
   mask surviving `execve` (§5f's second table). OpenSSH's seccomp argument
   masks, pinned 2026-11-19 in FD-226: published masks admit `MAP_FIXED`, none
   filters `munmap`, so the eleventh sibling stays the carrier and a filter is
-  only a second check; for question 25, the
-  default policy under which a session manager lets a user start a
-  hibernation, lockdown's rule that its level only rises, and how published
-  secret-holding systems meet a host that hibernates.
-- **Question 25** is the author's: a row in `records/author-calls.md`, put
-  in plain words with §5e's options and recommendation.
+  only a second check. FD-225 pinned question 25's three host states,
+  logind's default policy and the published secret holders; the overwrite
+  request, the kernel's command-line splitting and efivarfs are owed one
+  `FD` row (§10h).
+- **Question 25** is settled by `:803` with `LE98`'s question 9; §10 holds
+  the readouts, the admissions and the boundary with `LE98`.
 - **Owed to banks, a `doc-audit` each.** [[banks/attack-position]] Shard 10
   (`:279-297`) predates the fold: its tracer, acquisition and namespace rows,
   `LE66`'s nine rows and §5f's third table. [[banks/register-placement]]
@@ -1345,3 +1345,237 @@ FOUND beyond R5 and the parts named.
 `design-to-spec` run on the minted element.
 
 ⚑ *2026-11-22: question 25 ruled by the author: (b) full-featured, the host power handling pluggable (`records/author-calls.md:803`). The canonical refuses a host that can hibernate, `(admit hibernation)` the opt-in; the power negotiation seam is `lowering-and-emit/LE98`. A revisit of this design against the ruling is owed.*
+
+## 10. The host's power readouts, question 25 resolved
+
+⚑ *2026-11-23, `revisit` against `records/author-calls.md:803` (ruled
+2026-11-22, (b) full-featured) with `lowering-and-emit-LE98.md` §5e question
+9 (settled 2026-11-23, `LE98.md:518`): question 25 read NEEDS-AUTHOR, the
+window a named limit at rung 1; question 3 read two admission atoms; question
+9, PG6 step 4, §5c's hibernation row and §5f's power row sent the window to
+question 25; PG5 (a) and PG6 carried two flags; §5d listed ten seal causes;
+§6 gated no host readout. Measured and ruled: the canonical seal refuses,
+before step 4, a host that can hibernate (step 3b) and a host whose firmware
+memory-overwrite request is not in force (step 3c); `(admit hibernation)` and
+`(admit unannounced-power)` skip one each; four causes; four atoms and four
+flags; the `login1` requirement is `LE98`'s step 5e under the second atom.
+Each changed line above keeps its number.*
+
+### 10a. The readouts, host states read correctly
+
+Steps 3b and 3c run after step 3 and before step 4, through the crossings
+step 2 already calls (`nb-sys-open-ro`, `nb-sys-read`, `nb-sys-close`), so no
+row is added and PG5 (c)'s lists stand. Each readout answers *pass*, *no*
+(the file read cleanly and does not show the state) or *unread* (any other
+open error, a read that fills its cell, a malformed field). Only *pass* lets
+the seal go on.
+
+**3b, hibernation ruled out for the boot.** Unless `hibernation` is admitted.
+Three routes, each a state fixed for the boot (FD-225 §3: compile time,
+boot-only parsers, a level that only rises); the host passes when any route
+passes.
+
+- (i) *Compiled out*: `/sys/power/state` opens and `/sys/power/disk` fails
+  `ENOENT`. `disk` exists only with `CONFIG_HIBERNATION` (LXPWRMAKE:17;
+  LXHIBERNATEC:1341, `:1357`) and `state` whenever the power core is built
+  (LXPWRMAKE:12, LXPWRMAINC:966), so `state` present makes the absence the
+  kernel's and not a missing or covered `/sys`. `HIBERNATION` selects the
+  callbacks `PM_SLEEP` depends on (v6.12 `kernel/power/Kconfig:38-41`,
+  `:139-142`, read, pin owed). `disk` present counts nothing, whatever it
+  reads: `[disabled]` follows any live secretmem file (LXHIBERNATEC:96,
+  `:1130`). `state` absent too, or `disk` failing any other way: *unread*.
+  Neither file's content is read.
+- (ii) *The command line*: `/proc/cmdline` read whole into one 4096-byte
+  cell, split as the kernel's `next_arg` splits it, at white space outside
+  double quotes with every `"` toggling the quote (v6.12 `lib/cmdline.c:238-247`,
+  read, pin owed). The scan stops at the first token that reads `--` once its
+  quotes are dropped (LXKPARAMSRST:12; `kernel/params.c:182-184`, read, pin
+  owed). The route passes on a token exactly `nohibernate` or exactly
+  `hibernate=no` (LXHIBERNATEC:1391-1393, `:1425`, `:1486`). The kernel takes
+  more spellings: `hibernate=` with any value starting `no` other than
+  `noresume` and `nocompress` (FD-225 §3), a quoted `"nohibernate"`
+  (`lib/cmdline.c:263-264`), and `nohibernate` with more characters after it
+  by `__setup`'s prefix match (`init/main.c:203`, `:215`, read, pin owed).
+  Each reads *no* here. The seal's set is a subset of the kernel's, so a
+  refused host is at worst one the kernel would not hibernate, and no host
+  passes that the kernel would hibernate; stopping at a quoted `--` errs the
+  same way.
+- (iii) *Lockdown*: `/sys/kernel/security/lsm`, split at commas, holds the
+  element `lockdown`, and `/sys/kernel/security/lockdown` brackets
+  `integrity` or `confidentiality` (LXLOCKDOWNC:109, LXSECINODEC:370; FD-225
+  §2, the inactive-LSM gap). Either file missing or unreadable: *unread*.
+
+No route passing exits `seal-hibernate-unread` when any route answered
+*unread*, else `seal-hibernate-host`. An *unread* route never refuses a host
+another route passes.
+
+**3c, the firmware memory-overwrite request in force.** Unless
+`unannounced-power` is admitted. The seal opens
+`/sys/firmware/efi/efivars/MemoryOverwriteRequestControl-e20939be-32d4-41be-a150-897f85d49829`,
+the variable of the TCG Platform Reset Attack Mitigation specification, which
+the firmware creates (EDK2 `MdePkg/Include/Guid/MemoryOverwriteControl.h:6-8`,
+`:18-21`; v6.12 `drivers/firmware/efi/libstub/tpm.c:17-21`; both read, pin
+owed). efivarfs serves a 4-byte attribute word, then the data
+(`fs/efivarfs/file.c:100-102`), at mode 0644 (`fs/efivarfs/super.c:232`), and
+slows a reader without `CAP_SYS_ADMIN` by sleeping, never refusing it
+(`file.c:76-77`). The route passes on exactly 5 bytes whose fifth has bit 0,
+`ClearMemory`, set (`MemoryOverwriteControl.h:36`); bit 4,
+`DisableAutoDetect` (`:42`), is not read. `ENOENT` (no such variable, a host
+booted without EFI, or efivarfs not mounted there), a 0-byte read (an
+uncommitted variable, `file.c:81-86`) and bit 0 clear exit `seal-power-mor`;
+any other open error, or a length other than 0 or 5, exits
+`seal-power-mor-unread`. The whole GUID is read: the lock variable sits
+under another (`MemoryOverwriteRequestControlLock-bb983ccf-…`, probe m5), and
+a name under a wrong GUID fails `ENOENT`, which refuses.
+
+The bit is set at boot by the kernel's EFI stub under
+`CONFIG_RESET_ATTACK_MITIGATION` where the firmware holds the variable
+(`tpm.c:29-46`; `drivers/firmware/efi/Kconfig:176-187`, which asks userland to
+clear it at a clean shutdown once secrets are gone), or by root through
+efivarfs. It is the one readout not fixed for the boot: root may clear it
+after step 3c, inside rung 1's trust in root
+(`docs/definitions/trust-boundary.md:123-129`), and a clean shutdown clears
+it after the close `LE98` announces.
+
+### 10b. The admissions
+
+`(admit hibernation)`: step 3b does not run. The image may be hibernated by
+any path, logind's included, registers, memory and secretmem page in
+plaintext (FD-223 §1, §2); step 4 still inhibits every hibernation checked
+after it, and the window before that is the exposure the atom names.
+`(admit unannounced-power)`: step 3c does not run, and `LE98`'s step 5e does
+not refuse a host with no `login1` owner (§10e); a warm reset may carry RAM
+into the next boot, and a transition no mediator announces reaches the
+program unclosed. Each atom is a position, as `namespace-owner` and
+`starting-party` are (§5a). The four compose in one list, each once; the
+meet intersects them; `admit` under `open` stays `mf-placement-shape`. P6
+holds over four atoms: each skips steps of its own and none implies another.
+
+### 10c. Causes
+
+| cause | step | means |
+|---|---|---|
+| `seal-hibernate-host` | 3b | every route read cleanly and none shows hibernation ruled out |
+| `seal-hibernate-unread` | 3b | no route passed and at least one was unread |
+| `seal-power-mor` | 3c | the variable absent, empty, or `ClearMemory` clear |
+| `seal-power-mor-unread` | 3c | the variable present and unreadable, or malformed |
+
+Each takes its own code under Shard 7's rule; the fd-2 line names the step
+and, for 3b, each route's answer. `seal-hibernate` stays step 4's.
+
+### 10d. Every check resets to safe (`:821`)
+
+`:821` asks that a failure land a safe state. Here that state is the process
+ended before the program's first instruction: no secret derived (PG6 runs
+first), no secretmem page held (step 4 follows), every descriptor the step
+opened closed by the exit. Each readout's answers are closed: *unread*
+refuses as surely as *no*, a step never falls through (PG6), and one route's
+error never becomes another's pass. A partial read refuses: a cell
+`/proc/cmdline` fills, a variable of the wrong length. Nothing read lapses to
+an unsafe value while the process runs, the overwrite bit under root's hand
+excepted (§10a): lockdown only rises, `nohibernate` has no run-time writer,
+the configuration is compiled (FD-225 §3).
+
+### 10e. The boundary with `LE98`
+
+`E360` holds what keeps the process image from outliving the boot it ran in,
+read from host state before the program starts: the vocabulary (both atoms,
+their parse, the meet, the four `seal-entry` constants), step 3b, which
+refuses hibernation by every path, logind's and root's alike, and step 3c,
+which refuses a host where a warm reset leaves RAM to the next boot.
+`LE98`'s element holds the transitions inside the boot: seal step 5 after
+step 4, the warden, the delay inhibitor, notice, close and acknowledgement,
+the boottime detector, and the `login1` requirement at its step 5e
+(`seal-power-none`), reading the `unannounced-power` constant `seal-entry`
+already carries; what step 5 does on an admitted host with no `login1` is
+that design's to state. `LE98` §5d's hibernation row (`LE98.md:392`) reads
+`E360`'s refusal. Until `LE98`'s element is built, a sealed image on a host
+with `login1` is suspended by a logind sleep with no notice, its secrets in
+powered RAM, readable by root or a physical read, both rung-1 limits
+(`LE98.md:393`): the gap `LE98`'s catalog row names as its own.
+
+### 10f. Paths, beside §5c
+
+| path | rung 1, canonical | under a declaration |
+|---|---|---|
+| a hibernation by any path, one already past its check when step 4 runs included | refused: step 3b runs the image only where hibernation cannot run for the boot, else `seal-hibernate-host` or `seal-hibernate-unread`. Root can forge each readout through the mount namespace, inside rung 1 (FD-225's bears-on paragraph); an admitted namespace owner can too | `hibernation`: the window FD-223 §3 names, admitted |
+| a warm reset with no close (`reboot(2)` by root, a reset button, a watchdog), the next boot reading RAM | refused: step 3c, unless the firmware is asked to clear RAM. A firmware that ignores the request is `KC95`'s; root clearing the bit after step 3c is root's | `unannounced-power`: admitted |
+| a power transition inside the boot | `LE98` | `unannounced-power` widens `LE98`'s step 5e |
+
+### 10g. The gate, rows added to §6
+
+Every executed row's mount namespace carries passing readouts by default: a
+tmpfs over `/sys/power` holding only `state`, and a tmpfs over
+`/sys/firmware/efi/efivars` holding the variable at `07 00 00 00 01`. Probe
+m5 measured both forgeries take and the unforged gate host refusing at both
+steps, so without them X1 to X15 would read the two refusals.
+
+- **H1**: the canonical build where all three routes read *no* (`disk`
+  present, no token, `[none]` with `lockdown` in `lsm`) exits
+  `seal-hibernate-host`; the `(admit hibernation)` build runs there, X5
+  holding.
+- **H2**, route (i): `state` without `disk` runs; `disk` present reading
+  `[disabled]` exits `seal-hibernate-host`.
+- **H3**, route (ii): `nohibernate` runs, `hibernate=no` runs; `--
+  nohibernate`, `x="a nohibernate b"`, `"nohibernate"` and `nohibernatefoo`
+  each exit `seal-hibernate-host`.
+- **H4**, route (iii): `[integrity]` and `[confidentiality]` with `lockdown`
+  in `lsm` run; `[integrity]` with `lsm` lacking it exits
+  `seal-hibernate-host`.
+- **H5**, unread: `/sys/power` empty, `/proc/cmdline` at mode 000 and no
+  securityfs exits `seal-hibernate-unread`; the same with a readable
+  `nohibernate` runs.
+- **M1**: the variable at `07 00 00 00 00`, absent, empty, or only under
+  another GUID, each exits `seal-power-mor`; the `(admit unannounced-power)`
+  build runs at `00`.
+- **M2**: the variable at `07 00 00 00 11` runs; at 4 bytes, or mode 000,
+  exits `seal-power-mor-unread`.
+- **R2**: on the unforged host, the canonical build's exit and its line's
+  per-route answers equal `observe.py host`'s, an independent reader of the
+  same files.
+- P1, P2 and P6 take the four atoms; C5's two profiles admitting
+  `hibernation` and `unannounced-power` meet to neither and exit
+  `seal-hibernate-host` on H1's host.
+
+Mutants, each run and pinned: step 3b dropped (H1); step 3c dropped (M1);
+route (i) passing a `disk` that reads `[disabled]` (H2); route (ii) without
+the `--` stop, splitting inside quotes, or matching a prefix (H3, one each);
+route (iii) without the `lsm` test (H4); an unread route counted as a pass
+(H5) and as *no* (H5's cause); the bit test dropped (M1); an unread variable
+counted as set (M2); the two new `seal-entry` constants swapped (H1's and
+M1's admission legs).
+
+**Size.** `nb-seal` about 110 lines more (the tokenizer 45, the lockdown and
+`lsm` parse 30, route (i) 10, step 3c 25); the gate about 160 more (the
+forging front end and fixtures 90, rows 70); the parse and meet two arms.
+
+### 10h. Prior art, probe, owed research
+
+FD-225 pins the three hibernation states and their readouts and found no
+published secret holder that refuses a hibernating host: BitLocker, FileVault
+and systemd-homed protect the image and authenticate at resume. FD-257 pins
+logind's mediation, `LE98`'s. The overwrite request's precedent is the
+kernel's `CONFIG_RESET_ATTACK_MITIGATION` and the TCG specification it
+implements; whether published secret holders set or require the bit was not
+searched. Owed, one `FD` row: v6.12 `lib/cmdline.c`, `kernel/params.c`,
+`init/main.c`, `kernel/power/Kconfig`, `fs/efivarfs/file.c` and `super.c`,
+`drivers/firmware/efi/libstub/tpm.c` and `drivers/firmware/efi/Kconfig`,
+EDK2's `MemoryOverwriteControl.h` at `edk2-stable202411`, the TCG Platform
+Reset Attack Mitigation specification, and the published holders' use of
+the bit; the first nine read here at HTTP 200 and archived in
+`records/probes/session-5ac3cc62-le58-rv.tar.xz`, unpinned.
+
+**Probe m5**, on shredtower through `tools/contain/remote.sh` (kernel 7.3.5,
+an unprivileged user inside `contain.sh`'s user namespace, rc 0, 8 MB peak
+under 256): `/sys/power/state` reads `freeze mem disk` and `/sys/power/disk`
+`[platform] shutdown reboot suspend test_resume`, every power file at 0644 or
+0444; `/proc/cmdline` holds neither token; `lockdown` reads `[none]` and
+`lsm` `capability,landlock,lockdown,yama,bpf`; the variable is present at
+0644, `07 00 00 00 00`. The reference reader answers *no* on every route and
+finds bit 0 clear, so the canonical refuses this host at 3b and at 3c, the
+cost `:803` and `LE98` question 9 stated. In a private mount namespace a
+tmpfs over `/sys/power` hid `disk`, and a bind over `/proc/cmdline`, a tmpfs
+over securityfs and one over efivarfs each took, the outer view unchanged.
+
+**Next step.** `E360`'s SPEC carries these steps and rows (its §8); a
+bounded `pipeline-audit` at SPEC level of those parts.
