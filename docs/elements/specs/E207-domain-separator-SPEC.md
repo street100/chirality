@@ -3,7 +3,7 @@ element: E207
 slug: domain-separator
 title: "**The use label: every input to the sponge and the duplex opens with a label from a closed set, SHAKE256's suffix left as published**"
 design: arcs/parts/crypto-primitives-K23.md
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -555,7 +555,7 @@ here now. A label written for a gate alone would add a product arm no product
 calls. What the `E206` SPEC owes itself: the product `squeeze` bounded to
 `L(u)`, its second option (`:413-415`), and check 5's route, from the core's
 root where checks 1 to 3 run or by revisit of `K4`'s check 5 at
-`docs/arcs/parts/crypto-primitives-K4.md:297`. The gap is closed on this SPEC.
+`docs/arcs/parts/crypto-primitives-K4.md:297`. The gap is closed on this SPEC. ⚑ *Re-audit 2026-11-22 (§7): the census holds for what is specced today. Rows whose design would reopen it by reading a length chosen at run time from the unkeyed sponge: `crypto-primitives/K34`, the memory-hard fill, `blocked`, its block fixed at 64 B so far (`docs/arcs/parts/crypto-primitives-K34.md:142`); `crypto-primitives/K25`, a KEM's rejection sampling, no design (the published sampler reads SHAKE128, which `E206` does not hold; from memory, unpinned); `key-custody/KC31`, the mask over factor answers, no design; `key-custody/KC89`, `E246`'s squeeze-class pad; and `K12`'s H1 if its parameter set leaves the coefficient count open. `E215` derives at 32 B through `derive`, and `K26` labels the keyed duplex with a `DuplexUse` arm.*
 
 **Items still owed, read 2026-11-22.**
 
@@ -569,7 +569,7 @@ root where checks 1 to 3 run or by revisit of `K4`'s check 5 at
   once `KC99`'s design gives that sum, at one `F` byte if it holds 256 values
   or fewer in each profile. Under a serial boot profile its one use is the
   chain's first edge (`docs/arcs/parts/crypto-primitives-K35.md:580-581`).
-- The gate's file kind, `records/author-calls.md:698`: still owed, a trigger
+- The gate's file kind, `records/author-calls.md:698`, `ruled` 2026-10-04, a judge in `.chiral` modules and the `.port`s it imports (⚑ re-audit, §7: read "still owed" as though unruled): the revisit that moves steps 1 and 2 off `tools/test/domain.sh` is still owed, a trigger
   of its own (`:395-397`).
 - `:66`'s reading of `records/author-calls.md:675`: done by this run, now
   `ruled` 2026-10-06, option L; its verdict, no step waits on `E206` or
@@ -595,3 +595,90 @@ The SPEC reads `draft` until a bounded SPEC re-audit of this section and the
 `:95`, `:97`, `:98`, `:103`, `:107`, `:108`, `:111`, `:115`, `:131`, `:133`,
 `:134`, `:141`, `:150`, `:152`, `:156`, `:181`, `:187`, `:190`, `:208`,
 `:300`, `:334`, `:344`, `:377`, `:388`. Lines 1 to 445 keep their numbers.
+
+## 7. SPEC re-audit, 2026-11-22: §6 and its in-place lines (CP-92)
+
+**Verdict: PASS after 2 fixes.** Region: §6 (`:447-597`) and the 29 lines its
+last paragraph lists, plus the earlier lines they could make false. No
+author-tier FLAG.
+
+- **Arithmetic, recomputed from the rule, not the listed bytes.** The rule is
+  `docs/arcs/parts/crypto-primitives-K23.md:153` and `:162`, `F` one byte per
+  field, the index of a closed-sum value. From `:93-108`: `DigestUse` 2 arms,
+  2 strings (`0 2 2 0`, `1 1 192`); `DeriveUse` 6 arms, 9 strings (`64 2 1 0`,
+  `65 2 1 0`, `66 2 1 0 a` for a in 0 to 2, `68 2 1 0`, `69 2 1 0`,
+  `70 2 1 0 p` for p in 0, 1); `DuplexUse` 5 arms, 7 strings (`128 1 64`,
+  `128 1 128`, `129 1 64`, `129 1 128`, `130 1 0`, `131 1 128`, `132 1 128`).
+  Thirteen arms, eighteen strings, 18 × 17 = 306 ordered pairs. The tag is
+  byte 0, so strings under distinct tags are neither equal nor prefixes; the
+  four shared tags (66, 70, 128, 129) hold strings of one length that differ
+  in their last byte. None equal, none a prefix; lengths 3 to 5 B; every tag in
+  its quarter; N2 = 18; `d-stage s` at 256 values gives 18 + 256 = 274. Every
+  printed count was checked: `:22`, `:111`, `:131`, `:150`, `:152`, `:156`,
+  `:181`, `:190` (sixteen mutants, M1 to M16), `:300`, `:494-502` are current;
+  `:272`, `:307`, `:323-324`, `:333-334`, `:344-345`, `:419-434` state an
+  earlier set and are dated or carry a ⚑.
+- **The field's encoding.** Admitted by the rule: `RStep` is `F`, one byte, a
+  closed-sum index, as `d-slice`'s `Aud`. `TagLen` is the exception the design
+  marks, "none, `t` read by `L`" (`docs/arcs/parts/crypto-primitives-K23.md:187`),
+  because its value changes `L`; `RStep`'s does not, so it must be `F`. No new
+  convention.
+- **Gate soundness, per mutant.** M13: two blocks equal, G3's equality clause
+  and G1 (bash builds `70 2 1 0 1`). M14: `69 2 1 0` begins both ratchet
+  blocks, G3's prefix clause and G1. M15: `68 2 1 0` begins both, G3's prefix
+  clause and G1. G4 and G5 hold under all three. M16: step 1's fixture and
+  N2's load fail on an `RStep` argument, so G1 to G5 and N2 are unscored; N3's
+  `(enc-derive (d-ratchet 2))` compiles, and N3's twin `(d-ratchet rs-next)`
+  now fails, so N3 reddens twice. Each of M13 to M16 is convicted. The
+  re-audit re-ran probes r1, r1b, r2, r3, r4 on `bin/chirality-bin`: exit 52,
+  exit 73, `load: type mismatch`, `load: unknown name rs-third`, `load: rs-node
+  checked against a different data type`. A probe of M16's module, the field
+  `(pos I64)` and `dm-b1 p`, compiled `(enc-derive (d-ratchet 2))` and exited
+  52: 5 B with byte 4 equal to 2, the third string N3 refuses.
+- **Citation truth.** At source: `docs/arcs/parts/crypto-primitives-K35.md:471`
+  (§8), `:628-639` (item 5, `0x46`, `70 2 1 0 0`/`1`), `:219` (C5), `:580-581`,
+  `:718`, `:757`, `:772`; `docs/elements/specs/E216-derivation-hierarchy-key-held-by-SPEC.md:87`,
+  `:248-253`, `:265`, `:282-286`; `docs/elements/specs/E212-output-length-security-parameter-every-SPEC.md:128`;
+  `docs/elements/specs/E206-keccak-sponge-SPEC.md:358`, `:403-416`, `:461`;
+  `docs/arcs/parts/crypto-primitives-K50.md:141`; `docs/arcs/parts/crypto-primitives-K12.md:64`,
+  `:142-143`, `:361`; `docs/elements/specs/E246-one-time-key-key-material-SPEC.md:379`;
+  `docs/arcs/parts/crypto-primitives-K55.md:238`; `docs/arcs/parts/crypto-primitives-K4.md:19-21`,
+  `:297`; `docs/arcs/key-custody-arc.md:697` (`KC99`, `open`, unminted, the
+  set as a closed sum per profile). `records/author-calls.md:675` `ruled`
+  2026-10-06; `:684` `ruled` 2026-10-14; `:693` `unreviewed`;
+  `crypto-primitives/K6` `designed`, `unminted`. FIX: `:572` read `:698`
+  "still owed" as though open; it is `ruled` 2026-10-04 and what is owed is
+  the revisit that applies it, as `:384-386` and `:395-397` already say.
+- **Code-forces honesty.** The one new target, a closed two-arm field, is
+  measured (probes r1 to r4, re-run above); no `RStep`, `rs-node`, `rs-next`,
+  `rs-ix` or `d-ratchet` in `lib/`, `prog/` or `tools/` (grep). The SPEC
+  states plainly it is ahead of `docs/arcs/parts/crypto-primitives-K23.md:186`
+  on three points and names the `K23` table's revisit as owed (`:25`, `:388`,
+  `:578-583`).
+- **Plan sizing.** Step 1 gains one arm, one field sum and three mutants, one
+  commit, outside the compiler's closure; step 2 gains one row and one mutant.
+- **The stream census.** Every consumer of the unkeyed sponge specced today
+  reads a fixed length; the candidates that might not (`K34`, `K25`, `KC31`,
+  `KC89`) are unminted and unspecified, and `K26` is keyed. FIX: `:558` now
+  names them as the rows that reopen the decision.
+- **Residue.** Every `E#` named is minted; `KC99`, `K6`, `K34`, `K25`,
+  `KC31`, `KC89` are named as rows.
+- **Tripped over, outside the region.** `:53` (§2, measured 2026-10-03) lists
+  the tags of its day, 0, 1, 64, 65, 66, 128 to 131; `:108` holds today's set.
+  The row's constraint, decimal with hex comments, stands.
+- **Downstream, stale and owed elsewhere (not edited).**
+  `docs/elements/specs/E212-output-length-security-parameter-every-SPEC.md:55`,
+  `:110`, `:128`, `:314` (sixteen values; `d-ratchet`'s two 256s owed);
+  `docs/banks/wire.md:870-901` (rows `d-ratchet rs-node` and
+  `d-ratchet rs-next` owed after `d-commit`);
+  `docs/elements/specs/E216-derivation-hierarchy-key-held-by-SPEC.md:249-251`,
+  `:284-285` (`d-ratchet 0`/`1` to `rs-node`/`rs-next`);
+  `docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:849`
+  (twelve arms and sixteen strings); `docs/arcs/parts/crypto-primitives-K77.md:83`,
+  `:482` (sixteen values); `docs/arcs/parts/crypto-primitives-K6.md:59`
+  (twelve arms); `docs/elements/specs/E206-keccak-sponge-SPEC.md:358`,
+  `:403-416`, `:461`, where the stream question resolves to `squeeze` bounded
+  to `L(u)` and check 5's route.
+- **Prior art.** Unchanged from §6; no query run.
+
+Lines 1 to 597 keep their numbers. Lines edited in place: `:558`, `:572`.
