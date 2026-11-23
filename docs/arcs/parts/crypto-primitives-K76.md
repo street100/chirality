@@ -5,7 +5,7 @@ title: "the user-naming census reads the loader's own record of each form: one r
 kind: law
 origin: new
 req: 6
-status: draft
+status: blocked
 updated: 2026-11-22
 ---
 
@@ -242,18 +242,31 @@ refuses by name (E219 SPEC `:202`), and the top-level forms stay hand-read
      included: the form's datum, its extent key, the names the step installed
      with their kinds (def, extern, porttype, data, constructor, field, target,
      requirement, profile), and the elaborated terms the step installed. Every
-     install path stamps the name with the extent key it is loading. A program
+     install path stamps the name with its form's extent. The hoisted heads are
+     installed by whole-blob phases before the linear pass reads any marker
+     (`data` and `porttype`: `parse.chiral:1546-1581`,
+     `lib/module/load-batch.chiral:106-124`; E331 SPEC `:59`), so their stamp
+     is the form's extent as `:830`'s reader files it, never the extent open at
+     install. Both stepping loops (`load-forms`, `parse.chiral:1414-1422`;
+     `rest-forms-capped`, `load-batch.chiral:44-61`) step through `load-form`,
+     no other caller of `load-form` exists in `lib/` or `prog/` (grep, §8), and
+     the producer calls `load-source-batched`, the entry `compile-front` runs
+     (`lib/lowering/compile-front.chiral:521`). A program
      `prog/load-record.chiral`, built by the promoted binary, calls the
      loader's own entry over a blob and prints the records, each reference
      paired with the owner stamped for its name, through the one datum
      printer whose output `surface/sexp` reads. Its closure holds the
      compiler's loader; it judges nothing.
   2. *The references.* A reference is a name carried by a `c-global`,
-     `c-tcon`, `c-con`, `c-prim` or `c-primty` node anywhere in a form's
-     installed terms (types, bodies, kinds, field types, requirement types),
-     and a profile's target and ports. The walk that collects them is a total
-     `case` over `Core`, `CEnt`, `CAtom`, the term sum and the installed-decl
-     sum, with no `_` arm, so a new constructor fails the compiler's build until
+     `c-tcon`, `c-con`, `c-prim` or `c-primty` node, or by a case arm's
+     constructor (`carm`, installed as `karm`, `lib/module/loader.chiral:51`,
+     `:55`), anywhere in a form's installed terms (the kernel terms
+     `core->term` writes, `loader.chiral:33-58`: types, bodies, kinds, field
+     types, requirement types), and a profile's target and ports, each matched
+     to its owner within the namespace it resolves in. The walk that collects
+     them is a total `case` over the installed term sum, its arm, atom, entry
+     and `Maybe` sums, and the installed-decl sum, with no `_` arm, so a new
+     constructor fails the compiler's build until
      it has an arm. A local is `c-var` and carries no name
      (`surface.chiral:56-73`), so no binder can read as a reference and no
      scoping is reimplemented. A builtin (an atom or a prim the compiler
@@ -267,14 +280,19 @@ refuses by name (E219 SPEC `:202`), and the top-level forms stay hand-read
        equal to the form's, and the record's extent keys equal the reader's;
      - **owners:** every reference's owner is an extent whose record installs
        that name, or the builtin table; the builtin table and the names any
-       extent installs are disjoint;
+       extent installs are disjoint; no name is installed by two entries in
+       one namespace (the loader refuses `data redeclared`, but a duplicate
+       `def` across extents loads and is refused only at F0's link,
+       `duplicate label`, measured §8, so the judge holds it itself);
      - **closure of the record:** an entry head the judge does not know, a
        reference with no owner, or an owner no entry supports is a refusal of
        the blob.
      Then the census: a reference in a crypto extent owned outside the allowed
      set is `foreign`; a symbol of a crypto extent's text with a listed segment
-     is `word`; a reference in an allowed non-crypto extent owned outside the
-     allowed set and the reviewed reach list is `reach` (Q8).
+     is `word`; a reference in any extent a crypto extent reaches through
+     owners, allowed or reach-listed, owned outside the allowed set and the
+     reviewed reach list is `reach` (Q8). A reach-listed extent is censused as
+     an allowed one is, so the closure is walked to its end.
 - **Re-checkable without re-parsing?** In part, and the rest moves. The judge
   re-checks, with the shared datum reader and no grammar, that the record is
   total over the text (every form accounted for, datum-equal) and consistent
@@ -287,14 +305,19 @@ refuses by name (E219 SPEC `:202`), and the top-level forms stay hand-read
   and gated:
   - **RD1:** a position the elaborator reads and then drops from the installed
     decl is in no record (an annotation it discarded, say). The SPEC measures
-    every elaborated position against what is installed; the G-row family
-    below puts `User` at each one.
+    every elaborated position against what is installed.
   - **RD2:** a walk arm that binds a field and ignores it. Totality catches a
-    missing constructor and not an ignored field; the same G-row family
-    convicts it per field.
-  This is the certificate discipline's lower tier, a producer's record checked
-  for totality and consistency (`certificate-discipline.md:58-64`), named as
-  such.
+    missing constructor and not an ignored field.
+  ⚑ *§8 audit: as first written, each residue was "convicted per field by the
+  G-row family". The family has rows at five positions (G8 kinds, G9 an arrow
+  domain, G10 the `do` slot, G11 a profile's target, G16 a def's body); every
+  other field of every installed sum is convicted by nothing, so RD1 and RD2
+  are open, the class the first design died of moved from the surface grammar
+  to the producer's walk. The sentence also called this "the certificate
+  discipline's lower tier" at `certificate-discipline.md:58-64`; those lines
+  name no such tier. Their tiers (`:60-62`) are all re-checks, and `:25-29`
+  make the check a re-derivation, not a comparison. Whether the judge may
+  trust the record's reference list is §8's FLAG 1.*
 - **Costs:** a change inside the compiler's closure (the stepping loop's record
   and the install stamp), so a self-build, a fixpoint and a promotion, serialized
   behind the other lib-touching builds. A producer program of about 100 lines.
@@ -321,7 +344,7 @@ refuses by name (E219 SPEC `:202`), and the top-level forms stay hand-read
   compiler, writes; the judge, under E219's closure rule, checks totality and
   owners and refuses what it cannot account for. Every residue of B′ is a place
   two grammars can disagree; each residue of D is a field one producer drops,
-  convicted per field.
+  convicted today at five positions and open elsewhere (§8, FLAG 1).
 - **The emitted-list shape is viable** with the trust it moves stated: the judge
   re-checks totality and owner consistency without a grammar, and resolution
   itself is the loader's, which is the program's meaning.
@@ -335,7 +358,7 @@ refuses by name (E219 SPEC `:202`), and the top-level forms stay hand-read
 | 5 | What the census does with a type-level def's body | RESOLVED: its terms are references of the def's extent | the body is an installed term of the def; R1 shows the reader reads it today and the record keeps it; row G16 |
 | 6 | The word list over declared names or every symbol | RESOLVED: every symbol of a crypto extent's text, comments and strings excluded | class 3 and class 4 close only if no position needs a role; the read is lexical, by the shared datum reader; 0 live hits (§2) |
 | 7 | Stored names that resolve nothing (`dname`, a profile's name, row labels) | RESOLVED: read as words and as no reference | they install no meaning against the blob (`parse.chiral:888-954`, `surface.chiral:504-520`); row 6 word-censuses them |
-| 8 | Can an allowed module carry a refused name into a crypto module | RESOLVED: no; the census walks allowed non-crypto extents, and an owner they reach outside the allowed set is refused unless on a reviewed reach list, entry by entry with its reason | requirement 6's "carry" holds transitively; the reach list is an allowlist in E219's own exemption form (`user-refusal.chiral:66`); its first entries are `ports/*`, reached from `capability/secret` (§2), measured at the SPEC |
+| 8 | Can an allowed module carry a refused name into a crypto module | RESOLVED: no; the census walks allowed non-crypto extents, and an owner they reach outside the allowed set is refused unless on a reviewed reach list, entry by entry with its reason | requirement 6's "carry" holds transitively; the reach list is an allowlist in E219's own exemption form (`user-refusal.chiral:66`); its first entries are `ports/*`, reached from `capability/secret` (§2), measured at the SPEC; reach-listed extents are censused in turn, so the closure is walked to its end (§8: `ports/*.port` import only `prelude/prelude` and `ports/fd`) |
 | 9 | Where the extent boundary is held | WAITS: `records/author-calls.md:830`, `unreviewed`, for the author | §The position, class 7; not this design's |
 | 10 | Does `E214` wait | RESOLVED: yes, on this element and on `:830` | below, consumers |
 | 11 | Does `E407` wait | RESOLVED: on `:830`; not on this element | it reads extents alone (`crypto-primitives-K77.md:241-246`) |
@@ -365,6 +388,17 @@ refuses by name (E219 SPEC `:202`), and the top-level forms stay hand-read
   front ends must produce the record; `E335`'s SPEC (`:170`) calls `bo-refs`,
   which this element deletes, and must read the record's references; `E244`'s
   SPEC (`:783`) reads extents through `bo-read` and waits on `:830`.
+  ⚑ *§8 audit, the grep the list missed:* `E315`'s SPEC (`:67`) reads
+  `bo-split`, `bo-defined` and `bo-head`; `enforcement/N53` (`:56`, `:119`)
+  reads `bo-imports`, `bo-defined` and `bo-refs`; both lose `bo-defined` or
+  `bo-refs` here. `E331`'s SPEC (`:59`, `:80`, `:346-347`) extends this very
+  module with `bo-carried` and `bo-owners-of` over `bo-owners`, which this
+  element re-sources, so the two are sequenced; `E337`'s SPEC (`:90`, `:96`)
+  reads `bo-carried` and `bo-split` through it. `E343`'s SPEC (`:219`) reads
+  `bo-owner`; `E215`'s SPEC (`:300`) names `bo-read`; `E348`'s SPEC (`:268`)
+  and `E218`'s (`:82`) import `evidence/blob-owner`; `enforcement/N12`
+  (`:145`, `:200`), `enforcement/N46` (`:199`), `enforcement/N90` (`:105`) and
+  `crypto-primitives/K19` (`:788`) rest on its owners or its split.
 
 ### The gate this element adds to Phase 44
 
@@ -412,6 +446,13 @@ remains for H1 to hold. L1's live reading (zero refusals over every live root)
 is re-read after the change and measured, and C1's reach list is set from that
 reading.
 
+⚑ *§8 audit, the carry-over.* `E219`'s eleven crypto fixtures under
+`tools/test/samples/e219/crypto/` and their roots keep their verdicts as rows.
+Of Phase 44's mutants (`tools/test/user-refusal.sh:103-115`), MU1, MU7 and MU9
+edit `bo-refs`, `bo-defined` and `bo-w`, which this element deletes; they
+retire with their targets, their classes held by MU19, MU22 and MU24. MU2 to
+MU6, MU8 and MU10 edit `user-refusal` and are re-pointed at the new census.
+
 ## The position: Shard 4, the parser and decoder, swept for the user-naming census
 
 The census is a reader of module text the adversary wrote, beside the loader.
@@ -421,10 +462,10 @@ Classes 1 to 11 are the orchestrating session's, gathered from today's audits;
 
 | # | class | CWE | today | held by, under Shape D | gate row, mutant |
 |---|---|---|---|---|---|
-| 1 | two readers of one input disagree | 436 (`:376`), 115 (`:98`) | the reader is a second grammar (§2, eleven misreads) | construction: one reader of names, the loader; the judge reads the record and checks it total and consistent. Residues RD1, RD2 named in §4 | H2, O2; MU20, MU29 |
+| 1 | two readers of one input disagree | 436 (`:376`), 115 (`:98`) | the reader is a second grammar (§2, eleven misreads) | construction: one reader of names, the loader; the judge reads the record and checks it total and consistent. Residues RD1, RD2 named in §4. ⚑ §8: the judge re-checks the record's forms and owners, not that its references are all of them; open, FLAG 1 | H2, O2; MU20, MU29 |
 | 2 | a form the checker does not know: a head, or a keyword in a sub-position | 20 (`:12`), 1286 (`:874`) | unknown heads walked generically; sub-keywords unclassified (§7) | construction: an unknown top-level head refuses the load (`parse.chiral:1409`) and a form with no entry refuses the blob (accounting); a sub-keyword has no meaning to a census over elaborated terms; a new term constructor fails the producer's build (total `case`, no `_` arm). An unknown entry head is a refusal of the blob | H2, G10; MU20, MU21 |
 | 3 | a name with no owner is skipped | 184 (`:160`) | `user-refusal.chiral:153` skips `""`; targets unowned (X2); target and requirement names unworded (X3) | construction: a loadable blob has no unresolved name (`surface.chiral:207-221`), every resolution carries its stamp, and a reference without one refuses; words read over every symbol | G11, W3, W4, U2, O2; MU22, MU26, MU28 |
-| 4 | a position the walk does not enter | 20 (`:12`) | kinds (P6), the `do` slot (X1) | construction: the walk is over installed terms, every field of every constructor; RD1 and RD2 named, convicted per position | G8, G9, G10, G16; MU19, MU25 |
+| 4 | a position the walk does not enter | 20 (`:12`) | kinds (P6), the `do` slot (X1) | construction: the walk is over installed terms, every field of every constructor; RD1 and RD2 named. ⚑ §8: convicted at five positions only; open, FLAG 1 | G8, G9, G10, G16; MU19, MU25 |
 | 5 | a binder read as a reference | 1288 (`:876`) | P1-P3, P7-P9 | construction: locals are `c-var` (`surface.chiral:56-73`); binder hints never read | A4-A8; MU24 |
 | 6 | a definer the reader's own tables omit | 184 (`:160`) | `bo-defined`, `bo-split` kept by hand | construction: the judge holds no definer table; owners are install stamps; `bo-defined` deleted, the split moved to `:830`'s reader | O1, O2, G11; MU22, MU23 |
 | 7 | the extent boundary forged in band, swallowed by lexical state, or a marker nested in a datum | 436 (`:376`) | X4 and X4c load and pass; 1x loads; `sed` readers count a nested marker (PRB-235) | **waits on `records/author-calls.md:830`**, `unreviewed`, for the author; survivors (f-L) and (g′). Either answer must give this reader: whole-blob recognition before any form is filed; one reader under `surface/` shared by the loader's two paths (`lib/module/load-batch.chiral:57`) and the judge; the root's pair with no exemption; each extent read as its own datum sequence and refused unless complete; a marker-shaped form refused at any depth; the loader knowing each extent's key while it steps that extent, for the stamp; the pinned fixtures X4, X4c, 1x and the nested marker. Until it lands every row keyed by extent is forgeable, G12 to G15 cannot be written, and Shape D cannot build | G12-G15 |
@@ -456,7 +497,7 @@ and 367 are new to Shard 4's list and are named for the bank.
 - **Catalog row:**
   `| E<NN> | **The user-naming census reads the loader's own record of each form.** The loader's stepping loop writes one record per top-level form: its datum, its extent key, the names it installed with their kinds, every install stamped with its extent; prog/load-record prints them, each reference a name carried by an elaborated term with the owner stamped for it. The judge, under E219's closure rule, checks the record accounts for every form of every extent, datum-equal, and every owner, and refuses what it cannot account for; then a reference owned outside the allowed set is foreign, a symbol of a crypto module's text with a listed segment is a word, and an allowed module reaching outside the allowed set and its reviewed reach list is refused. Phase 44 gains A4-A8, G8-G11, G16, W3, W4, C1, O1, O2, U2, H2, and G12-G15 from records/author-calls.md:830's fixtures, with mutants MU19-MU29. | law | OURS | OURS | E219's reader was a second grammar beside the loader: two marked arrows fell to its generic walk (PRB-225), a data parameter's kind, a do slot read as a call, a target's owner and its names were never read, and a module could forge its extent. A head table held to the parser by a census of its literals is a denylist over the parser's text; one function defines what a name means, so the census reads that function's record and checks it total. | SH |`
 - **Ledger row:**
-  `| E<NN> | user-refusal | design | the loader's per-form record and install stamp (lib/module/loader.chiral, lib/surface/parse.chiral); prog/load-record.chiral; the record reader and stamp-sourced bo-owners in lib/evidence/blob-owner.chiral, bo-w, bo-refs, bo-defined, bo-fields deleted; the census, word list and reach list in lib/evidence/user-refusal.chiral; Phase 44 rows A4-A8, G8-G11, G16, W3, W4, C1, O1, O2, U2, H2, G12-G15; mutants MU19-MU29; closes PRB-225 | crypto-primitives/K76, E219, E260, E214, records/author-calls.md:830 | SH |`
+  `| E<NN> | user-refusal | design | the loader's per-form record and install stamp (lib/module/loader.chiral, lib/surface/parse.chiral, lib/module/load-batch.chiral); prog/load-record.chiral; the record reader and stamp-sourced bo-owners in lib/evidence/blob-owner.chiral, bo-w, bo-refs, bo-defined, bo-fields deleted; the census, word list and reach list in lib/evidence/user-refusal.chiral; Phase 44 rows A4-A8, G8-G11, G16, W3, W4, C1, O1, O2, U2, H2, G12-G15; mutants MU19-MU29; closes PRB-225 | crypto-primitives/K76, E219, E260, E214, E331, records/author-calls.md:830 | SH |`
 - **Size:** about 30 files, about 500 lines added and 180 removed. The loader's
   record and stamp about 60 lines inside the compiler's closure (the stepping
   loop `load-forms` at `parse.chiral:1414-1420`, the step `load-form` at
@@ -601,3 +642,159 @@ equivalence) is owed with the sweep.
 
 **Next step:** `element-design` re-run on `crypto-primitives/K76`, in
 session, with the position sweep and FLAGs 2 to 4, then a DESIGN re-audit.
+
+## 8. Design re-audit, 2026-11-22
+
+`pipeline-audit` at DESIGN level, of the second design (Shape D), at
+`e3244ee3` on the working tree as found. **Verdict: BLOCKED.** Nothing was
+minted. The status is `blocked` until FLAG 1 is answered and FLAGs 2 to 4 land
+in the design. Probes in scratch `K76-reaudit/` (harness copied from
+`K76-redesign/`).
+
+### What holds
+
+- **The four built false negatives the record sees.** P6: a data parameter's
+  kind is elaborated by `build-params` (`parse.chiral:579-595`) and installed
+  as the `DataDecl`'s `params` (`lib/surface/data.chiral:34`), so its
+  `c-tcon User` is in the record (G8). X1: `try-do-bind` parses the near miss as
+  a plain call of `<-`, which elaborates to a `c-app` of `c-global <-` over
+  `who-of` and `user`, all in the record (G10). X2: the target is installed by
+  `sig-add-target` with its elaborated requirements (`parse.chiral:946-952`)
+  and the profile stores the target's name (`lib/typing/kernel.chiral:69`), so
+  the record names `UserT` with a stamp, provided that install path stamps
+  (G11, MU22). X3: the word census reads every symbol of the text, so a target
+  and its requirement names are worded whatever the record holds (W3). X4 is
+  not this element's: it waits on `records/author-calls.md:830`.
+- **Point 2's other positions.** A quantity-0 binder keeps its domain in the
+  `c-pi`; `c-ann` is kept and converted (`loader.chiral:43`); `seal-erase` is
+  a lowering pass (`lib/lowering/upper/seal-erase.chiral`) and runs after the
+  installs the record reads; a type-level def's body is installed with its type
+  (`sig-add-global`, `loader.chiral:79`; G16); `import` installs nothing
+  (`parse.chiral:1408`) and its key is not a name; `carry` is no top-level head
+  (`load-form` dispatches ten, `:1381-1409`).
+- **Class 7's claims.** `:830` is `unreviewed` with two survivors, (f-L) and
+  (g′). G12 to G15 are written from fixtures `:830`'s design row pins, and no
+  such row exists. `handle-end-module` is a no-op with no coordinate open
+  (`parse.chiral:1338-1352`), and 94 of 115 `lib/` modules carry no
+  `(module ...)` form (re-counted), so the loader keys no extent of those
+  modules and the stamp has no key to write.
+- **The two widenings, re-run.** The word scan over `lib/crypto/*.chiral` and
+  `lib/capability/secret.chiral` reads 7 files and 0 hits. The reach:
+  `capability/secret` imports `ports/ports`, which imports nine `ports/*.port`
+  modules, and those import only `prelude/prelude` and `ports/fd`.
+- **Closed-by-construction classes, one input each.** Class 2: an unknown head
+  refuses the load (`parse.chiral:1409`). Class 3: `resolve` refuses an unknown
+  name (`surface.chiral:207-221`). Class 5: a local resolves to `c-var`
+  (`:209`). Owner uniqueness: probe `dupd` (a `data Tok` in a crypto module and
+  in a `k76h/` module) refuses at load, `data redeclared: Tok`; probe `dup` (a
+  `def dupn` in both) loads and refuses only at F0's link, `duplicate label`,
+  so O2 now refuses a name installed twice (FIX 3).
+- **Shape C's rejection and B′'s residue** stand as written.
+
+### FIXes applied in place
+
+1. §4 D item 1: the stamp of a hoisted `data` or `porttype` comes from the
+   form's extent as `:830`'s reader files it. Those heads are installed by
+   whole-blob phases before any marker is read (`parse.chiral:1546-1581`,
+   `load-batch.chiral:106-124`; E331 SPEC `:59` measured the same), so "the
+   extent key it is loading" had nothing to name. Both stepping loops and the
+   entry the producer calls are now named; `grep -rn 'load-form'` finds no other
+   caller in `lib/` or `prog/`.
+2. §4 D item 2: the reference set adds a case arm's constructor (`karm`,
+   `loader.chiral:55`), and the walk's sums are the installed kernel terms
+   `core->term` writes, with their arm, atom, entry and `Maybe` sums; owners
+   are matched within the namespace a reference resolves in (targets, externs
+   and terms are separate tables).
+3. §4 D's owner check refuses a name installed by two entries (probes `dup`,
+   `dupd`).
+4. §4 D's census and Q8: a reach-listed extent is censused in turn. As written,
+   a `ports/*` def whose body named a type from above custody would reach a
+   crypto module through `capability/secret` unseen, which is class 10 one step
+   down.
+5. §4 D's residue paragraph, §5's call and class rows 1 and 4: "convicted per
+   field by the G-row family" overstated five fixtures, and the citation of
+   `certificate-discipline.md:58-64` named a tier those lines do not hold. Both
+   now say what holds and point at FLAG 1.
+6. §5's consumers: eleven readers the list missed, found by
+   `grep -rn 'bo-read\|bo-owners\|bo-refs\|bo-split\|bo-defined\|blob-owner'`.
+   `E315` and `enforcement/N53` read `bo-defined`; `E331` extends `bo-owners`.
+7. §5's gate: the carry-over of `E219`'s fixtures and of MU1 to MU10.
+8. §6's ledger row: `lib/module/load-batch.chiral` in the build surface, and
+   `E331` cited.
+
+### FLAGs, each owed before a re-audit
+
+1. **Whether the user-naming gate may trust the loader's record for the
+   completeness of its reference list** (author tier: the trusted base). In
+   plain words: the judge checks that the record covers every form and that
+   every owner adds up. It cannot check that the record lists every name the
+   form uses. A bug in the new code that walks the installed terms and skips
+   a field, or an elaborator that reads a position and drops it, leaves a
+   `User` reference out of the record, and the judge passes the module. Today's
+   gate never trusted the loader for this. It trusted the promoted binary to run
+   it and `surface/sexp` to read (E219 SPEC `:137-142`); its closure rule
+   (`:202`) kept the compiler out of its imports, and D keeps that rule by its
+   letter while the verdict now rests on compiler-written data. The settled
+   documents lean against the trust: the elaborator is a producer "trusted for
+   nothing" (`docs/decisions/decision-self-verification.md:168-170`,
+   `docs/decisions/decision-split-checker.md:56-59`), and a check is a
+   re-derivation, not a comparison (`docs/definitions/certificate-discipline.md:25-29`).
+   `records/author-calls.md:545` limits gate claims to error and sets two
+   conditions on the judge's import closure; it does not say a gate may take a
+   compiler-side producer's output on trust. A dropped field is an error, the
+   class `:545` keeps the gates claimed against. Options:
+   - (a) Accept the trust, with the class closed by enumeration: every field of
+     every installed sum the walk covers gets its own G row and mutant, held to
+     the sums' declarations by a census row, both ways. RD1 is then a named
+     limit with a lens row and its owner. No compiler re-check, and the trusted
+     base gains the producer's walk.
+   - (b) The judge re-derives. The record carries each installed term printed
+     whole by a total printer; the judge reads it with `surface/sexp` against a
+     fixed head and arity table for the installed term sum, collects every
+     name-carrying field itself, and refuses an unknown head or a wrong arity.
+     The table is held to the sum's one declaration by a census row both ways.
+     The producer is trusted only to print what was installed: a dropped
+     subterm is a wrong arity and refuses. RD1 stays a named limit.
+   - (c) A trace per symbol. The loader records, for every symbol occurrence of
+     a form's datum, the role it consumed it in (reference with owner, binder,
+     label, stored name). The judge refuses a datum with any symbol that has no
+     role. That closes omission at the text and closes RD1 too. It is the
+     largest change inside the compiler's closure.
+   Recommended: (b). It is the certificate discipline's re-derivation with the
+   smallest trusted producer, and its one table is held to a declaration, not to
+   a parser's comparisons. The session or the author picks; (a) is the
+   author's alone, since it enlarges the trusted base.
+2. **The loader half's lane, bytes and cost.** The design says the change is
+   inside the compiler's closure and serialized behind other promotions. It
+   does not say which lane builds the loader half, though `lib/surface/parse.chiral`,
+   `lib/module/load-batch.chiral` and `lib/module/loader.chiral` belong to
+   another lane's builds (`docs/decisions/decision-lane-split.md`, the
+   promotion obligations). It does not say whether every compile builds the
+   record or only the producer's entry, whether emitted program bytes change
+   (the compiler's own bytes must, so the fixpoint moves and the promotion lock
+   applies), or what a record per form costs the self-build, which is kept
+   under 1 GB (E315 SPEC `:67`). If the record is built only under a flag, the
+   design names what keeps the gated run and the shipping load on one install
+   path. Owed by the session's redesign.
+3. **Hold until `:830`.** Even with FLAG 1 answered, the element does not mint
+   until `records/author-calls.md:830` is ruled and its design row exists. H2's
+   "datum-equal" and the per-form stamp are defined against a reader whose
+   interface differs between the survivors ((f-L) reads whole lines before any
+   datum; (g′) reads each extent as an escaped string, a second time), and
+   G12 to G15 have no pinned fixtures to be written from. A design whose
+   central rows cannot be written is not ready to mint. On a later PASS the
+   verdict is PASS-and-hold, at `designed`.
+4. **The consumers sequenced.** `E331`'s SPEC extends the module this element
+   rewrites, and `E315` and `enforcement/N53` read the definer list it deletes.
+   The redesign states the order of `E331` and this element, and what `E315`
+   and `N53` read in place of `bo-defined` and `bo-refs`.
+
+**Prior art.** No `FD` row pins a tool that reads a compiler's resolution output
+in place of re-parsing, or a parser-differential defence. This audit ran no web
+research. The `research` run §2 carries is still owed, and FLAG 1's options are
+the question it should answer: how published systems check a compiler-emitted
+name or dependency record (LCF-style re-check, translation validation, or trust).
+
+**Next step:** the author or the session answers FLAG 1; `element-design`
+re-run on `crypto-primitives/K76` in session with FLAGs 1, 2 and 4; then a
+DESIGN re-audit, whose PASS holds at `designed` until `:830` is ruled.
