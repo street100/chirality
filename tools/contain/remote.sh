@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # remote.sh -- run one contained command on shredtower, on a committed tree.
 #
-#   tools/contain/remote.sh [-m MB] [-t SECONDS] [-n NAME] [-c REF | -w] [-o PATH]... -- COMMAND [ARGS...]
+#   tools/contain/remote.sh [-m MB] [-t SECONDS] [-n NAME] [-c REF | -w] [-S run|dry-run] [-o PATH]... -- COMMAND [ARGS...]
 #
 # Builds do not run on the sandbox VM (author, 2026-11-22: "Dont build on the
 # vm? wrap on shredtower"). The VM has 3.9 GB and contain.sh admits nothing
@@ -32,6 +32,15 @@
 # VM, and the gate judges make their per-run groups below it.
 #
 # contain.sh's line reports the exit code, the peak, the cap and any OOM kill.
+#
+# -S run routes Phase 158 (the seal's gate, E360) through the root helper
+# tools/contain/shredtower-seal-root.sh installs (records/author-calls.md:839):
+# COMMAND, if given, runs first as above (the build the phase needs), and
+# only on its exit 0 does `sudo -n chirality-seal-root run NAME` run the
+# pinned tools/test/placement.sh from a snapshot of this checkout as real
+# root in fresh mount and pid namespaces. -S dry-run ships this tree's copy of
+# the helper and runs its dry run as shea: every check, the plan, no root.
+# With -S, COMMAND may be omitted.
 # -o PATH copies PATH (relative to the checkout) back
 # into the local directory given by CHIRALITY_REMOTE_OUT (default
 # ./remote-out/NAME), once per -o.
@@ -39,24 +48,26 @@
 set -u
 usage() {
   cat >&2 <<'U'
-usage: tools/contain/remote.sh [-m MB] [-t SECONDS] [-n NAME] [-c REF] [-o PATH]... -- COMMAND [ARGS...]
+usage: tools/contain/remote.sh [-m MB] [-t SECONDS] [-n NAME] [-c REF | -w] [-S run|dry-run] [-o PATH]... [-- COMMAND [ARGS...]]
   -m MB       contain.sh's memory cap          (default CHIRALITY_CONTAIN_MB, else 3072)
   -t SECONDS  kill the run after this long   (default none)
   -n NAME     checkout name on shredtower    (default the REF's short hash)
   -c REF      committed tree to run          (default HEAD)
   -w          run the working tree as it is on disk, uncommitted edits included
+  -S MODE     then Phase 158 through the root seal helper: run, or dry-run (COMMAND optional)
   -o PATH     copy PATH back after the run; repeatable
 U
   exit 2
 }
 HOST="${CHIRALITY_REMOTE_HOST:-shea@100.64.0.5}"
-MEM="${CHIRALITY_CONTAIN_MB:-3072}"; TMO=""; NAME=""; REF="HEAD"; WT=""; OUTS=()
-while getopts "m:t:n:c:wo:" o; do
-  case "$o" in m) MEM="$OPTARG" ;; t) TMO="$OPTARG" ;; n) NAME="$OPTARG" ;; c) REF="$OPTARG" ;; w) WT=1 ;; o) OUTS+=("$OPTARG") ;; *) usage ;; esac
+MEM="${CHIRALITY_CONTAIN_MB:-3072}"; TMO=""; NAME=""; REF="HEAD"; WT=""; SEAL=""; OUTS=()
+while getopts "m:t:n:c:wS:o:" o; do
+  case "$o" in m) MEM="$OPTARG" ;; t) TMO="$OPTARG" ;; n) NAME="$OPTARG" ;; c) REF="$OPTARG" ;; w) WT=1 ;; S) SEAL="$OPTARG" ;; o) OUTS+=("$OPTARG") ;; *) usage ;; esac
 done
 shift $((OPTIND-1))
 [ "${1:-}" = "--" ] && shift
-[ $# -ge 1 ] || usage
+case "$SEAL" in ""|run|dry-run) ;; *) echo "remote.sh: -S takes run or dry-run" >&2; exit 2 ;; esac
+[ $# -ge 1 ] || [ -n "$SEAL" ] || usage
 
 if [ -n "$WT" ]; then
   IDX=$(mktemp); trap 'rm -f "$IDX"' EXIT
@@ -79,18 +90,25 @@ git push -q --force "ssh://$HOST/~/chirality-builds/repo.git" "$SHA:refs/heads/r
 
 "${SSH[@]}" 'cat > chirality-builds/contain.sh' < "$(dirname "$0")/contain.sh" \
   || { echo "remote.sh: cannot ship contain.sh" >&2; exit 125; }
+if [ "$SEAL" = dry-run ]; then
+  "${SSH[@]}" 'cat > chirality-builds/seal-root.sh' < "$(dirname "$0")/shredtower-seal-root.sh" \
+    || { echo "remote.sh: cannot ship shredtower-seal-root.sh" >&2; exit 125; }
+fi
 
 # The command, quoted once for the remote shell.
-CMD=$(printf '%q ' "$@")
-"${SSH[@]}" bash -s -- "$NAME" "$SHA" "$MEM" "${TMO:-}" <<REMOTE
+CMD=""; [ $# -eq 0 ] || CMD=$(printf '%q ' "$@")
+"${SSH[@]}" bash -s -- "$NAME" "$SHA" "$MEM" "$#" "${SEAL:--}" "${TMO:-}" <<REMOTE
 set -u
-name=\$1 sha=\$2 mem=\$3 tmo=\${4:-}
+# ssh joins the words into one line, so an empty one vanishes: the optional tmo goes last
+name=\$1 sha=\$2 mem=\$3 ncmd=\$4 seal=\$5 tmo=\${6:-}
+[ "\$seal" = - ] && seal=""
 top=\$HOME/chirality-builds dir=\$HOME/chirality-builds/\$name
 rm -rf "\$dir" || exit 125
 git clone -q --shared --no-checkout "\$top/repo.git" "\$dir" && git -C "\$dir" checkout -q --detach "\$sha" || exit 125
 cp "\$top/contain.sh" "\$dir/tools/contain/contain.sh" || exit 125
 cd "\$dir"
-exec sudo -n /usr/local/sbin/chirality-cgroup-enter -- bash -c '
+if [ "\$ncmd" -gt 0 ]; then
+sudo -n /usr/local/sbin/chirality-cgroup-enter -- bash -c '
   B=/sys/fs/cgroup/chirality
   for l in "\$B"/leaf-*; do rmdir "\$l" 2>/dev/null; done
   L="\$B/leaf-\$\$"; mkdir "\$L" && echo \$\$ > "\$L/cgroup.procs" || { echo "remote.sh: no leaf in \$B" >&2; exit 125; }
@@ -98,6 +116,14 @@ exec sudo -n /usr/local/sbin/chirality-cgroup-enter -- bash -c '
   exec unshare -Ur env HOME="\${top%/chirality-builds}" CHIRALITY_CONTAIN_CGROUP="\$B" \
     bash "\$top/contain.sh" -m "\$mem" \${tmo:+-t "\$tmo"} -- "\$@"
 ' _ "\$top" "\$mem" "\$tmo" $CMD
+rc=\$?
+[ -n "\$seal" ] || exit \$rc
+[ \$rc -eq 0 ] || { echo "remote.sh: COMMAND exited \$rc; the seal step did not run" >&2; exit \$rc; }
+fi
+case "\$seal" in
+  run) exec sudo -n /usr/local/sbin/chirality-seal-root run "\$name" ;;
+  dry-run) exec sh "\$top/seal-root.sh" dry-run "\$name" ;;
+esac
 REMOTE
 rc=$?
 
