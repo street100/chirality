@@ -641,3 +641,57 @@ Four classes the record itself opens, found by SN-62 against SN-60's list (`docs
 | a forged part on an unsealed link causing a record against an honest neighbour | 924 (`:696`), 345 (`:303`) | none pinned | limit until `shrednet/SN30` seals frames: on a one-step route the record denies the neighbour every value until its link closes, outlasting the forger (§19 item 6) |
 | a liar clearing its record by closing its own link | 799 (`:651`) | LTTORRENT:2216-2219, :4863-4864, :7352-7354 (an address ban kept across restarts, the departure) | limit: one failed fetch per link life, each a retry; a tether's relinks paced by `shrednet/SN29` question 7 (`docs/arcs/parts/shrednet-SN29.md:299`); a record follows a key-bound party only by `shrednet/SN33`'s upgrade (§19 item 3) |
 | a far holder on a route of several hops denying this node's honest neighbour | 346 (`:304`) | LTTORRENT:4771-4774 (the sole-sender test, which a route of several hops fails) | construction: such a route records its first link for the asked mark alone, as a bus does (§19 item 2) |
+
+### Shard 4, continued: a persisted record its holder writes, parsed by a verifier with no key and then with one · **swept by `crypto-primitives/K63`'s design (2026-11-22), not minted**
+
+The position `crypto-primitives/K63` designs: `key-custody/KC74`'s audit record, one store its holder writes and anyone holding the bytes can edit, read back by `log-scan` under an exact bound from a custody-sealed state (the writer's reopen, the keyed verify) or a lower bound from a head an outside holder kept (`extends`). The store is an 8 B little-endian identity, then per entry a 2 B little-endian length, at least the seal's minimum plus one and at most 4096 B, and the sealed entry; no position, link or tag is stored, each recomputed. The sealed state is 128 B and the head 80 B, both fixed. Swept in session by the design run, `docs/arcs/parts/crypto-primitives-K63.md:1007-1061` (§9.3), with the layouts at `:834-911` and the parser's fourteen refusals at `:913-1005`. H holds the store and no key; C is a captor at time t holding the step secret, the custody key and the store. `lib/crypto/record.chiral` does not exist, so the state column is omitted. Shard 4's table sits mid-file, so the rows land here by the bank's convention for a mid-file shard.
+
+**The record's position, added by the design's audit** (`docs/arcs/parts/crypto-primitives-K63.md:770-773`). The seventeen rows of the record's own position stay in the design's §7 table (`:617-633`).
+
+| class | CWE (`CVCWECSV`) | source | held by |
+|---|---|---|---|
+| an entry appended outside the writer by a holder of an old step secret | 345 (`:303`) | §8's sweep, a holder of `A_j` derives every key from `j` | construction for the reopen: the record runs past the sealed `n`, `fork at n+1`; limit from `j`: entries after a capture |
+| an older sealed state written back over the current one, the record kept | 294 (`:254`) | §8's sweep | construction for the reopen: the record runs past the state's `n`; against C as the rollback row |
+
+**The frame read.** Rows 1 to 32 carry the parcel decoder's (`:326-354`), its continuation's (`:463-470`) and the length-prefixed record's (`:560-569`) classes, with the brief's named cases split out; rows 33 to 36 are new to the position.
+
+| # | class | CWE (`CVCWECSV`) | source | held by |
+|---|---|---|---|---|
+| 1 | input not validated before use | 20 (`:12`) | `:332` | construction: `log-scan` is the one way from the store's bytes to spans, every length judged before its span exists; gate: totality |
+| 2 | syntactically invalid input accepted | 1286 (`:874`), 228 (`:197`) | `:333` | construction: an 8 B header and frames of an in-range 2 B length and that many bytes, ending at the store's end; anything else a named arm |
+| 3 | fields inconsistent with each other | 1288 (`:876`), 240 (`:209`) | `:334` | construction: the header's, the sealed state's and the head's identity each equal to the caller's; each length within the bytes after it |
+| 4 | two encodings of one entry; validated before canonicalized | 180 (`:156`) | `:335` | construction: one spelling per number, no optional field, no padding, one deterministic seal per key; gate: round trip both ways |
+| 5 | untrusted data deserialized into arbitrary objects | 502 (`:432`), 1287 (`:875`) | `:336` | construction: no byte selects a type; the body is opened at the label the verifier names |
+| 6 | a field that selects a code path before authentication | 807 (`:655`) | the brief | construction: two kinds of stored number, an identity compared for equality and a length sizing one span; profile, step period, label and tag width are the verifier's |
+| 7 | uncontrolled recursion | 674 (`:575`) | `:337` | construction: no nesting |
+| 8 | data amplification | 409 (`:354`) | `:338` | construction: no compression or expansion |
+| 9 | recursive entity expansion | 776 (`:628`) | `:339` | construction: no references |
+| 10 | read past the input: a length larger than the remaining store | 125 (`:108`), 126 (`:109`), 805 (`:653`) | `:340` | construction by order: the length tested against the remaining bytes before any byte it covers is read; the structural pass reads no body; gate and a mutant dropping the test |
+| 11 | a frame cut mid-field | 125 (`:108`), 1286 (`:874`) | the brief | construction: a cut in the header, a length field or a body is its own refusal at its frame; gate: a three-frame store cut at every offset |
+| 12 | length zero, and any length below the seal's minimum | 130 (`:113`), 1284 (`:872`) | the brief | construction: refused below the seal's minimum plus one, the writer refusing by the same predicate; gate at 0, the minimum and the minimum plus one |
+| 13 | a length at the ceiling and one over | 130 (`:113`), 1284 (`:872`) | the brief; `:566` | construction: the ceiling tested before the remaining-bytes test; gate at 4096 and 4097, each with and without the bytes behind it; a mutant swapping the tests |
+| 14 | a length field inconsistent with the data | 130 (`:113`) | `:341`, `:566` | construction: the length is the frame's only free number, the store must end at a frame boundary, so a wrong length shows as a later refusal or, keyed, a failed seal |
+| 15 | a quantity read from the input: a frame count that disagrees with the sealed `n` | 1284 (`:872`) | `:342` | construction: under an exact bound fewer frames is `short of head` and more is `fork at n+1`, the walk stopping at n + 1; `n` read only from an authenticated state or a checked head |
+| 16 | an index or offset read from the input | 1285 (`:873`) | `:343` | construction: no field indexes anything; offsets are running sums of judged lengths |
+| 17 | integer overflow in offset arithmetic | 190 (`:165`) | `:344`, `:567` | construction: subtractions on checked operands, the one sum formed after its bound, no product of n and a width, at any length below 2^63 |
+| 18 | wrong byte order | 198 (`:173`) | `:345` | gate: golden files with an asymmetric value in every multi-byte field; a big-endian mutant |
+| 19 | trailing bytes after the last frame | 349 (`:307`) | `:346` | construction: the walk ends exactly at the store's end; trailing bytes are judged as frame n + 1 |
+| 20 | two readers of one layout disagree | 436 (`:376`), 115 (`:98`) | `:347` | construction: one module writes and reads every layout from one width table, and nothing derived is stored; gate: a census over the resolved blob naming any def outside the module reading the store's bytes, red on any (`PRB-236`'s grep against a parser); construction once `enforcement/N54` lands |
+| 21 | authenticity not verified | 345 (`:303`), 347 (`:305`) | `:348` | construction under the keyed verify, the seals and the aggregate; the keyless passes hold against H only through the custody-sealed link or a held head; limits as the design's §7 table |
+| 22 | a frame read at a weaker form than written | 757 (`:610`) | `:349` | construction: no form byte; the step period is the verifier's profile |
+| 23 | frames replayed from an older copy of the store | 294 (`:254`) | `:350` | limit: the record's rollback rows; an older copy is a valid prefix |
+| 24 | decode cost driven by the writer: many small frames | 400 (`:345`), 1050 (`:724`) | `:351` | construction: one 2 B read and four compares per frame, one permutation call per 19 B stored at worst, at most n + 1 frames under an exact bound; limit under a lower bound: linear in the store, its size `KC74`'s |
+| 25 | memory allocated from a length the input names | 789 (`:641`), 770 (`:622`) | `:568` | construction: nothing sized by a length before both length tests; the digest input copy at most 4169 B |
+| 26 | memory kept per frame by the passes | 400 (`:345`), 770 (`:622`) | the arena row (`:319`) | limit: the bump arena keeps each frame's digest input and output, at most 4233 B per frame; a region per frame, once `E82` builds (`:78`) |
+| 27 | a size claimed by one party drawing a fetch from another | 406 (`:351`), 405 (`:350`) | `:569` | construction under an exact bound: nothing past frame n + 1 is read; limit: a copy's transport and cap are `KC74`'s |
+| 28 | a value read as another kind | 843 (`:678`) | `:352` | construction: the body received at the label the verifier names, by `E244`'s receive exit's length rule |
+| 29 | a decode branch timed to reveal content | 208 (`:182`) | `:353` | construction in source: the keyless passes branch on public bytes; the tag compare `E244`'s; limit below source, `K54` |
+| 30 | a malformed frame crashing the reader | 617 (`:529`), 248 (`:216`) | `:354` | construction: the scan and the fixed reads total, an arm per refusal |
+| 31 | padding filled from memory not cleared | 212 (`:186`), 226 (`:196`) | `:469` | construction: no padding; the writer emits exactly the length and the seal's output through a builder sealed at its cursor (`:71-72`) |
+| 32 | a field or padding used as a storage channel | 515 (`:441`) | `:470` | construction against H; limit: entries written after a capture |
+| 33 | another record's store presented whole | 345 (`:303`) | new | construction: the header's identity compared before any length is read |
+| 34 | a crash-torn append read as data | 754 (`:607`) | new | construction for detection, a cut refusal or `fork at n+1`; limit: nothing in the bytes tells a crash from a cut until one write per step lands whole or absent (`records/author-calls.md:682`) |
+| 35 | the sealed state's bytes | 20 (`:12`), 1286 (`:874`) | new | construction: read only after `KC81`'s open authenticates the carrier, then exactly 128 B, identity and `n` checked; the carrier's parse `KC81`'s |
+| 36 | a head from an outside holder | 20 (`:12`), 345 (`:303`) | new | construction: exactly 80 B, identity and `n` checked; a head past the store reads `short of head`, a differing link `fork at m`; limit: a forged head is its holder's, `KC74` through T1 |
+
+Two classes absent from [[bug-classes]] are named for the register: a field that selects a code path before authentication (row 6), and a crash-torn append read as data (row 34). The two-readers class is at `docs/definitions/bug-classes.md:660`.
