@@ -53,7 +53,7 @@ echo "compiler: $CC ($(wc -c <"$CC") bytes)"
 RESOLVER="$REPO/bin/chirality-resolve.sh"
 [ -f "$RESOLVER" ] || { echo "  FAIL  $RESOLVER missing -- a broken checkout is not a configuration"; exit 2; }
 # shellcheck disable=SC1090
-. "$RESOLVER"
+. "$RESOLVER"; . "$REPO/bin/chirality-elf.sh"
 # shellcheck disable=SC1091
 . "$HERE/judge.sh"   # host_stopped, suite_verdict (E257 step 1)
 ROOTSPEC="lib:prog"
@@ -188,7 +188,7 @@ for rootf in $ALL_ROOTS; do
   case "$rb" in *_reject_*) r_skip=$((r_skip+1)); continue ;; esac
   n=$((r_pass+r_fail+r_skip)); ok=1
   ( cd "$REPO" && chirality_blob_file "$ROOTSPEC" "$rootf" ) >"$T/rt.blob" 2>"$T/rt.err" || ok=0
-  [ "$ok" = 1 ] && { ( ulimit -s unlimited; "$CC" <"$T/rt.blob" >/dev/null 2>"$T/rt.err" ) || ok=0; }
+  [ "$ok" = 1 ] && { ( ulimit -s unlimited; "$CC" <"$T/rt.blob" >"$T/rt.elf" 2>"$T/rt.err" ) && chirality_elf_check "$T/rt.elf" >>"$T/rt.err" || ok=0; }
   case "$KNOWN_FAIL" in
     *" $rb "*)
       if [ "$ok" = 1 ]; then

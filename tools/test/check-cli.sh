@@ -175,6 +175,68 @@ well-typed, imports resolved'
     '(str-cat "unknown name " name)' \
     '(str-cat "no such thing " name)' \
     'unknown name'
+
+  # M5 -- a 0-byte compiler (checker-core/CK72). Not built from a mutated lib:
+  # the compiler file itself is empty, and an empty executable runs as an empty
+  # script and exits 0. Every row goes red: the three OK rows because exit 0
+  # without an ELF is FAILED, the four refusals because nothing names them.
+  # Against the pre-CK72 front door, which read exit 0 as OK, only the four
+  # refusals went red and the three OK rows read OK on a compiler that compiles
+  # nothing.
+  : >"$CHIRALITY_MUTANT_DIR/zero-cc"; chmod +x "$CHIRALITY_MUTANT_DIR/zero-cc"
+  got="$(leg zero-byte-compiler "$CHIRALITY_MUTANT_DIR/zero-cc")"
+  want='well-typed, no imports
+well-typed, no entry def
+well-typed, imports resolved
+linear cap used twice
+linear cap dropped
+arity / type mismatch
+unknown name'
+  if [ "$got" = "$want" ]; then
+    ok "zero-byte-compiler reddens exactly [$(printf '%s' "$got" | tr '\n' '|')]"
+  else
+    bad "zero-byte-compiler red set disagrees
+          want [$(printf '%s' "$want" | tr '\n' '|')]
+          got  [$(printf '%s' "$got" | tr '\n' '|')]"
+  fi
+fi
+
+# ============================================================================
+# CK72: OK ONLY ON POSITIVE EVIDENCE. checker-core/CK72.
+#
+# `check` used to discard the compiler's stdout and read exit 0 as OK, so a
+# 0-byte or broken CHIRALITY_COMPILE printed OK on any program. Now exit 0 must
+# come with what lib/lowering/x64/elf.chiral's `elf-file` always writes, read by
+# bin/chirality-elf.sh, and `compile` and `run` hold to the same. Each row names
+# a broken compiler and the cause the front door must print. Run once, outside
+# the mutant legs: every compiler here is named by the row, none by the leg.
+if [ -z "${CHIRALITY_RED_LOG:-}" ]; then
+  echo
+  echo "=== CK72: check, compile and run say FAILED, with the cause, on a compiler that writes no ELF ==="
+  Z="$T/ck72"; mkdir -p "$Z"
+  printf '%s' '(def helper (-> I64 I64) (lam (x) x))' >"$Z/ok.chiral"
+  : >"$Z/zero"; chmod +x "$Z/zero"
+  printf '#!/bin/sh\ncat >/dev/null\nhead -c 200 /dev/zero | tr "\\000" x\n' >"$Z/text"; chmod +x "$Z/text"
+  printf '#!/bin/sh\ncat >/dev/null\nhead -c 4096 "%s"\n' \
+    "${CHIRALITY_COMPILE:-$REPO/bin/chirality-bin}" >"$Z/trunc"; chmod +x "$Z/trunc"
+
+  # zrow <desc> <compiler> <want-substring> <subcommand> [args]: nonzero exit,
+  # FAILED, and the cause named.
+  zrow() {
+    local desc="$1" cc="$2" want="$3" out got; shift 3
+    out="$(cd "$Z" && ORIG_DIR="$Z" CHIRALITY_COMPILE="$cc" "$CHIR" "$@" 2>&1)"; got=$?
+    if [ "$got" -eq 0 ]; then bad "$desc -- exit 0: $(printf '%s' "$out" | tr '\n' ' ' | head -c 200)"
+    elif ! printf '%s' "$out" | grep -q 'FAILED'; then bad "$desc -- no FAILED: $(printf '%s' "$out" | tr '\n' ' ' | head -c 200)"
+    elif ! printf '%s' "$out" | grep -qF -- "$want"; then bad "$desc -- cause lacks '$want': $(printf '%s' "$out" | tr '\n' ' ' | head -c 200)"
+    else ok "$desc (exit $got)"; fi
+  }
+  zrow "check under a 0-byte compiler"      "$Z/zero"  "empty output (0 bytes)"  check "$Z/ok.chiral"
+  zrow "check under a compiler writing text" "$Z/text"  "not an ELF64 LSB image"  check "$Z/ok.chiral"
+  zrow "check under a truncated ELF write"  "$Z/trunc" "its header's p_filesz says" check "$Z/ok.chiral"
+  zrow "compile under a 0-byte compiler"    "$Z/zero"  "empty output (0 bytes)"  compile "$Z/ok.chiral" -o "$Z/ok.elf"
+  if [ -e "$Z/ok.elf" ]; then bad "compile under a 0-byte compiler -- left $Z/ok.elf behind"
+  else ok "compile under a 0-byte compiler leaves no output file"; fi
+  zrow "run under a 0-byte compiler"        "$Z/zero"  "empty output (0 bytes)"  run "$Z/ok.chiral"
 fi
 
 echo

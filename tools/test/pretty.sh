@@ -59,7 +59,7 @@ CC="${CHIRALITY_COMPILE:-}"
 [ -n "$CC" ] || CC="$REPO/bin/chirality-bin"
 [ -x "$CC" ] || { echo "no compiler found (bin/chirality-bin)"; exit 2; }
 # shellcheck disable=SC1091
-. "$REPO/bin/chirality-resolve.sh"
+. "$REPO/bin/chirality-resolve.sh"; . "$REPO/bin/chirality-elf.sh"
 
 FIXTURE="$HERE/samples/e181_pretty.prog"
 PRETTY="$REPO/lib/surface/pretty.chiral"
@@ -89,8 +89,8 @@ build_raw() {
 build_err() {
   local lib="$1" src="$2" blob="$TMP/be.blob"
   ( cd "$REPO" && chirality_blob_file "$lib:$REPO/prog" "$src" ) >"$blob" 2>"$TMP/be.rerr" || { cat "$TMP/be.rerr"; return; }
-  ( ulimit -s unlimited; "$CC" <"$blob" >/dev/null 2>"$TMP/be.cerr" )
-  cat "$TMP/be.cerr"
+  ( ulimit -s unlimited; "$CC" <"$blob" >"$TMP/be.elf" 2>"$TMP/be.cerr" )
+  chirality_compile_said $? "$TMP/be.elf" "$TMP/be.cerr"
 }
 
 # mutlib NAME REPO-REL-PATH SED-EXPR... -> a scratch copy of lib/ with that file
@@ -476,10 +476,10 @@ else bad "G8(b) typing/diag does not import surface/pretty"; fi
 # A pin re-taken in the commit that moves the file is the loud path these rows
 # exist to force.
 PINS="938897ecf553c73fb0ea80ed05afca43b96363861cdf53f8496caf78ac21509f  diag.sh
-4e20eb0a80d42a9a08745cbe2991cd2924315c361713194d31f1277cb371b405  doc.sh
-737def1228f215c224b3a11d7af653abfb5a5a7b498e785036843b45888f7f92  row.sh
-284eb5a5909f53c20dda00b0bffb287c97a0014f1e8c389487d8d3a56d7a92dc  face.sh
-2c38ccdc9f29b9b6fa7dd353964880434323014026f906de2feee9e25c2fa5bf  render-doc.sh
+71c1b4a44ff4ff57764e4b39da0691cd5f0c74d238be844451205748f416dc58  doc.sh
+8c427e1e8ee760381d7fb4f09007f36b665f3eee1fd10d9a38e4f7627c87ad24  row.sh
+c11b33dd2511c0576c8806fc63b26872a6480c30ebe08f82e54323ca90058e4a  face.sh
+a4994a5790f2dbe97e5cdfe6720e35254d3c2bcaee9ae29819637b27297132bc  render-doc.sh
 713fe84d51c149d491edf8289a5799206f44b0e925a28dc7f123ba3f7ab4171c  samples/e157_diag.prog
 2a319302e79f4bf012b72f7f870069742df340d93618f6314d67c0a08d27eea8  samples/e158_doc.prog
 a0cf04d8cb91a5bbc4f143c1315e406558f22d5c97ce76f83c8a5f53f02e75fd  samples/e174_row.prog"

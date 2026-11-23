@@ -85,7 +85,7 @@ CC="${CHIRALITY_COMPILE:-}"
 [ -n "$CC" ] || CC="$REPO/bin/chirality-bin"
 [ -x "$CC" ] || { echo "no compiler found (bin/chirality-bin)"; exit 2; }
 # shellcheck disable=SC1091
-. "$REPO/bin/chirality-resolve.sh"
+. "$REPO/bin/chirality-resolve.sh"; . "$REPO/bin/chirality-elf.sh"
 
 FIXTURE="$HERE/samples/e158_render.prog"
 RDOC="$REPO/lib/protocol/render-doc.chiral"
@@ -115,8 +115,8 @@ build_raw() {
 build_err() {
   local lib="$1" src="$2" blob="$TMP/be.blob"
   ( cd "$REPO" && chirality_blob_file "$lib:$REPO/prog" "$src" ) >"$blob" 2>"$TMP/be.rerr" || { cat "$TMP/be.rerr"; return; }
-  ( ulimit -s unlimited; "$CC" <"$blob" >/dev/null 2>"$TMP/be.cerr" )
-  cat "$TMP/be.cerr"
+  ( ulimit -s unlimited; "$CC" <"$blob" >"$TMP/be.elf" 2>"$TMP/be.cerr" )
+  chirality_compile_said $? "$TMP/be.elf" "$TMP/be.cerr"
 }
 
 # mutlib NAME REPO-REL-PATH SED-EXPR... -> a scratch copy of lib/ with that file
@@ -502,9 +502,9 @@ echo "=== E158c4 G8: the four existing gates are byte-unchanged, and Phase 17 ru
 # an RCtx (face and face table), so their fixtures seed `rnd-plain` and face.sh's
 # M2 and M10 seds follow the moved lines.
 PINS="938897ecf553c73fb0ea80ed05afca43b96363861cdf53f8496caf78ac21509f  diag.sh
-4e20eb0a80d42a9a08745cbe2991cd2924315c361713194d31f1277cb371b405  doc.sh
-737def1228f215c224b3a11d7af653abfb5a5a7b498e785036843b45888f7f92  row.sh
-284eb5a5909f53c20dda00b0bffb287c97a0014f1e8c389487d8d3a56d7a92dc  face.sh"
+71c1b4a44ff4ff57764e4b39da0691cd5f0c74d238be844451205748f416dc58  doc.sh
+8c427e1e8ee760381d7fb4f09007f36b665f3eee1fd10d9a38e4f7627c87ad24  row.sh
+c11b33dd2511c0576c8806fc63b26872a6480c30ebe08f82e54323ca90058e4a  face.sh"
 pin_check() {  # pin_check DIR -> "" when every pin matches, else the offenders
   local dir="$1" n h
   echo "$PINS" | while read -r h n; do

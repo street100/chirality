@@ -56,7 +56,7 @@ if [ ! -f "$RESOLVER" ]; then
   exit 1
 fi
 # shellcheck disable=SC1090
-. "$RESOLVER"
+. "$RESOLVER"; . "$ROOT/bin/chirality-elf.sh"   # chirality_elf_check (CK72)
 
 _compiler() {
   if [ -n "${CHIRALITY_COMPILE:-}" ]; then echo "$CHIRALITY_COMPILE"; return; fi
@@ -133,8 +133,8 @@ cmd_compile() {
     head -c 600 "$err" >&2; echo >&2
     rm -f "$blob" "$err"; return "$rc"
   fi
-  rm -f "$blob" "$err"
-  chmod +x "$out"
+  local why; why="$(chirality_elf_check "$out")" || { echo "chirality compile: FAILED, the compiler exited 0 with no ELF: $why" >&2; head -c 600 "$err" >&2; rm -f "$blob" "$err" "$out"; return 1; }
+  rm -f "$blob" "$err"; chmod +x "$out"
   echo "chirality: $src -> $out ($(wc -c <"$out") bytes, entry: $entry)"
 }
 
@@ -163,25 +163,32 @@ cmd_run() {
 # mismatch`.  So checking is compiling and throwing the ELF away -- the same
 # front end, no second implementation to drift.  A file that defines no entry
 # gets a trivial one appended; the loader has already checked every def by then.
+# OK needs positive evidence: exit 0 AND a well-formed ELF (checker-core/CK72).
+# Exit 0 alone was read as OK, and an empty CHIRALITY_COMPILE runs as an empty
+# script and exits 0, so it "checked" a program the promoted binary refuses.
 cmd_check() {
   if [ $# -lt 1 ]; then echo "usage: chirality check <file>" >&2; return 1; fi
   _need_compiler || return 1
   local path; path="$(_abs "$1")"
   [ -f "$path" ] || { echo "chirality check: $path not found" >&2; return 1; }
-  local blob err rc=0
-  blob="$(mktemp)"; err="$(mktemp)"
+  local blob err elf why rc=0
+  blob="$(mktemp)"; err="$(mktemp)"; elf="$(mktemp)"
   if ! _blob_for "$path" "compile-main" >"$blob" 2>"$err"; then
     echo "chirality check: could not resolve $path" >&2
-    cat "$err" >&2; rm -f "$blob" "$err"; return 1
+    cat "$err" >&2; rm -f "$blob" "$err" "$elf"; return 1
   fi
   grep -q '(def compile-main' "$blob" || \
     printf '(def compile-main (=> I64 I64) (lam (chirality-check-arg) 0))\n' >>"$blob"
-  ( ulimit -s unlimited; "$CC" <"$blob" >/dev/null 2>"$err" ) || rc=$?
+  ( ulimit -s unlimited; "$CC" <"$blob" >"$elf" 2>"$err" ) || rc=$?
   if [ "$rc" -eq 0 ]; then
-    rm -f "$blob" "$err"; echo "chirality check: $1 OK"; return 0
+    if why="$(chirality_elf_check "$elf")"; then
+      rm -f "$blob" "$err" "$elf"; echo "chirality check: $1 OK"; return 0
+    fi
+    echo "chirality check: $1 FAILED (the compiler exited 0 with no ELF: $why)" >&2
+    cat "$err" >&2; rm -f "$blob" "$err" "$elf"; return 1
   fi
   echo "chirality check: $1 FAILED (exit $rc)" >&2
-  cat "$err" >&2; rm -f "$blob" "$err"; return "$rc"
+  cat "$err" >&2; rm -f "$blob" "$err" "$elf"; return "$rc"
 }
 
 cmd_test() { exec bash "$ROOT/tools/test/run-tests.sh" "$@"; }

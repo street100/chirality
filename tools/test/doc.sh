@@ -63,7 +63,7 @@ CC="${CHIRALITY_COMPILE:-}"
 [ -n "$CC" ] || CC="$REPO/bin/chirality-bin"
 [ -x "$CC" ] || { echo "no compiler found (bin/chirality-bin)"; exit 2; }
 # shellcheck disable=SC1091
-. "$REPO/bin/chirality-resolve.sh"
+. "$REPO/bin/chirality-resolve.sh"; . "$REPO/bin/chirality-elf.sh"
 
 FIXTURE="$HERE/samples/e158_doc.prog"
 DOC="$REPO/lib/prelude/doc.chiral"
@@ -91,8 +91,8 @@ build_raw() {
 build_err() {
   local rootspec="$1" src="$2" blob="$TMP/be.$$"
   ( cd "$REPO" && chirality_blob_file "$rootspec" "$src" ) >"$blob" 2>"$TMP/be.rerr" || { cat "$TMP/be.rerr"; return; }
-  ( ulimit -s unlimited; "$CC" <"$blob" >/dev/null 2>"$TMP/be.cerr" )
-  cat "$TMP/be.cerr"
+  ( ulimit -s unlimited; "$CC" <"$blob" >"$TMP/be.elf" 2>"$TMP/be.cerr" )
+  chirality_compile_said $? "$TMP/be.elf" "$TMP/be.cerr"
 }
 
 # refuse_msg COMPILER SRCTEXT -> the compiler's stderr for that source

@@ -44,7 +44,7 @@ if [ -z "$CC" ]; then
   done
 fi
 [ -n "$CC" ] || { echo "no compiler found (bin/chirality-bin)"; exit 2; }
-. "$REPO/bin/chirality-resolve.sh"
+. "$REPO/bin/chirality-resolve.sh"; . "$REPO/bin/chirality-elf.sh"
 
 pass=0; fail=0
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
@@ -87,16 +87,16 @@ BASE_BLOB="$T/base.blob"
 
 poison() {
   local desc="$1" sed_expr="$2" want="$3" want_msg="$4"
-  local n=$((pass+fail)); local blob="$T/x$n.blob" cc="$T/x$n.cc" out got
+  local n=$((pass+fail)); local blob="$T/x$n.blob" cc="$T/x$n.cc" out got why
   sed "$sed_expr" "$BASE_BLOB" > "$blob"
   if cmp -s "$blob" "$BASE_BLOB" && [ -n "$sed_expr" ] && [ "$sed_expr" != "p;d" ]; then
     red "$desc" "the poison matched nothing (registry text moved?)"; return
   fi
-  if ! "$CC" < "$blob" > "$cc" 2>"$T/x$n.berr"; then
+  if ! "$CC" < "$blob" > "$cc" 2>"$T/x$n.berr" || ! chirality_elf_check "$cc" >>"$T/x$n.berr"; then
     red "$desc" "could not build the poisoned compiler: $(head -c 200 "$T/x$n.berr")"; return
   fi
   chmod +x "$cc"; LAST_CC="$cc"
-  out="$(printf '%s' '(def compile-main (-> I64 I64) (lam (n) 42))' | "$cc" 2>&1 >/dev/null)"; got=$?
+  out="$(printf '%s' '(def compile-main (-> I64 I64) (lam (n) 42))' | "$cc" 2>&1 >"$T/x$n.elf")"; got=$?; [ "$got" != 0 ] || why="$(chirality_elf_check "$T/x$n.elf")" || { got="0 with no ELF"; out="$why"; }
   if [ "$got" != "$want" ]; then
     red "$desc" "poisoned compiler exit $got, want $want: $(printf '%s' "$out" | tr '\n' ' ' | head -c 200)"; return
   fi

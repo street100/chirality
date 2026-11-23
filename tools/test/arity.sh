@@ -88,7 +88,7 @@ CC="${CHIRALITY_COMPILE:-}"
 [ -n "$CC" ] || CC="$REPO/bin/chirality-bin"
 [ -x "$CC" ] || { echo "no compiler found (bin/chirality-bin)"; exit 2; }
 # shellcheck disable=SC1091
-. "$REPO/bin/chirality-resolve.sh"
+. "$REPO/bin/chirality-resolve.sh"; . "$REPO/bin/chirality-elf.sh"
 
 FIXTURE="$HERE/samples/e182_arity.prog"
 RT="$HERE/run-tests.sh"
@@ -124,8 +124,8 @@ build_err() {  # build_err LIBDIR SRC -> the compiler's STDERR for that source
   local lib="$1" src="$2" blob="$TMP/e.blob"
   ( cd "$REPO" && chirality_blob_file "$lib:$REPO/prog" "$src" ) >"$blob" 2>/dev/null \
     || { echo "resolve failed"; return; }
-  ( ulimit -s unlimited; "$CC" <"$blob" >/dev/null 2>"$TMP/e.txt" )
-  cat "$TMP/e.txt"
+  ( ulimit -s unlimited; "$CC" <"$blob" >"$TMP/e.elf" 2>"$TMP/e.txt" )
+  chirality_compile_said $? "$TMP/e.elf" "$TMP/e.txt"
 }
 
 # build_cc LIBDIR OUT -> a compiler built from THAT lib/, per diag.sh:190-201.

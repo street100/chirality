@@ -39,7 +39,7 @@
 set -uo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-REPO="$(cd "$HERE/../.." && pwd)"
+REPO="$(cd "$HERE/../.." && pwd)"; . "$REPO/bin/chirality-elf.sh"
 CHIR="$REPO/bin/chirality"
 # CHIRALITY_COMPILE overrides both -- one exported variable must put a chosen compiler
 # under the WHOLE suite, not just run-native.sh's own inline phases. E166's
@@ -98,10 +98,10 @@ refuse() {
 # check honest: an admit that started failing at load would not be mistaken for
 # a lowering failure.
 admit() {
-  local desc="$1" src="$2" out
-  out="$(printf '%s' "$src" | "$CC" 2>&1 >/dev/null)"
-  if printf '%s' "$out" | grep -q '^load:'; then
-    red "$desc" "REFUSED at load: $(printf '%s' "$out" | tr '\n' ' ' | head -c 200)"
+  local desc="$1" src="$2" out; printf '%s' "$src" | "$CC" >"$T/adm.elf" 2>"$T/adm.err"
+  out="$(chirality_compile_said $? "$T/adm.elf" "$T/adm.err")"
+  if printf '%s' "$out" | grep -q '^load:\|^no compile evidence: '; then
+    red "$desc" "not admitted: $(printf '%s' "$out" | tr '\n' ' ' | head -c 200)"
     return
   fi
   ok "$desc"
