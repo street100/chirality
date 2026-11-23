@@ -1918,3 +1918,5 @@ LOCK bin/chirality-bin: 5ac3cc62 for E384 (SPEC audited, `docs/elements/specs/E3
 RELEASE bin/chirality-bin: 5ac3cc62, E384 (binary `bf1e57ed`, 2,232,703 B; C1 == C2; Phase 57 55/0; landed `0508e5f0`..`e725a009`; suite on shredtower 1,483/20, the 20 present at the base). Builds now run in parallel (`records/author-calls.md:828`); the next lane ready to land takes the LOCK. In flight from this lane: E383 and E392, each to be rebuilt on HEAD before landing.
 
 LOCK bin/chirality-bin: 5ac3cc62 for landing E395 (built on `0edd6e12`; no lib, prog, bin or tools/test change in HEAD since), 2026-11-22.
+
+RELEASE bin/chirality-bin: 5ac3cc62, E395 (binary `104d54dd`, 2,232,703 B; C1 == C2; Phase 57 58/0; suite on shredtower 1,486/20, the 20 present at the base). Next from this lane: E392 rebuilt on this HEAD, then E383.
