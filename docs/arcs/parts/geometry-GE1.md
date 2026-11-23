@@ -5,7 +5,7 @@ title: the region value `(Box d)` (the condition's own word: `Region` is the ker
 kind: primitive
 origin: new
 req: 1
-status: draft
+status: audited
 updated: 2026-11-23
 ---
 
@@ -200,17 +200,17 @@ refined numerator) are open, and five forms differ on them.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
-| 1 | Wait for `CK70` (A′) or build the record generic in `k` (C) | **RESOLVED: C** | Three tests. (i) `.planning/protocol/reconcile.md:102-127`, proper or not at all: an option that ships a stand-in and schedules the proper thing is refused, and an open precondition of the proper answer is queued work. C is no stand-in: it carries the denominator, the origin's kind and a non-negative extent in the type, and nothing in it is replaced when `CK70` lands. A′ is C with `k` fixed at `fpos`, which drops one index and one inhabitant and buys no invariant C lacks. `CK70` is therefore no precondition of the proper answer, and waiting would hold eleven rows behind an undesigned checker change for a narrowing. (ii) Regularity, `docs/definitions/design-principles.md:19-27`: things that look the same behave the same. The coordinate carries its kind as an index, settled at `records/author-calls.md:815` and recorded as `R10`'s question 15, "an index" (`docs/arcs/parts/display-calculus-R10.md:539`); a region over it carrying the same index, its kind-generic operations written once, is the same shape again. (iii) The extra inhabitant, `(Box fdisp d)`, is a region relative to an origin not yet chosen. That reading is affine (a position plus a displacement is a position, `fix-padd`), Taffy holds such boxes (`FD-45` item 9, `records/findings.md:827`), and no floor operation accepts one where a point set is wanted (g12) |
-| 2 | How "extent non-negative by construction" is carried | **RESOLVED: a refined numerator in its own type**, `(data Extent ((d R)) (extent (v (refine I64 (>= 0)))))` | The refinement vocabulary can say `(>= 0)` of an `I64` and of nothing else: five operators against constants and binder levels (`lib/typing/refine.chiral:10-19`), and a base other than `I64` is refused (`lib/typing/kernel.chiral:1857-1858`; g09). A data field takes a refined `I64` (`prog/gate-refine-empty.chiral:148`; g03). The kernel then proves the bound at every construction: a negative literal and an unguarded runtime value are refused (g04, g05), a guarded one is admitted (g06, g07), and a destructured field rebuilds with no guard (g08). A checked constructor over a `(Fix fdisp d)` field was the other carrier, and the raw constructor bypasses it while `enforcement/N54` is open (`docs/arcs/enforcement-arc.md:608`), so it is a gate where a check is available. An extent as its own type beside point and displacement is euclid's `Size2D` (`FD-252`, `records/findings.md:6996`, EUCLIDPT:592) |
+| 1 | Wait for `CK70` (A′) or build the record generic in `k` (C) | **RESOLVED: C** | Three tests. (i) The author's proper-or-not-at-all ruling of 2026-09-29, as settled decisions apply it (`docs/decisions/decision-bounds-trap-form.md:146-148`, `docs/decisions/decision-child-run-deadline.md:77-79`). ⚑ *DESIGN audit 2026-11-23: this cited the agent tier's `.planning/protocol/reconcile.md:102-127`, a tier violation; the ruling's text has no human-tier home, so the citation is its settled applications* An option that ships a stand-in and schedules the proper thing is refused, and an open precondition of the proper answer is queued work. C is no stand-in: it carries the denominator, the origin's kind and a non-negative extent in the type, and nothing in it is replaced when `CK70` lands. A′ is C with `k` fixed at `fpos`, which drops one index and one inhabitant and buys no invariant C lacks. `CK70` is therefore no precondition of the proper answer, and waiting would hold eleven rows behind an undesigned checker change for a narrowing. (ii) Regularity, `docs/definitions/design-principles.md:19-27`: things that look the same behave the same. The coordinate carries its kind as an index, settled at `records/author-calls.md:815` and recorded as `R10`'s question 15, "an index" (`docs/arcs/parts/display-calculus-R10.md:539`); a region over it carrying the same index, its kind-generic operations written once, is the same shape again. (iii) The extra inhabitant, `(Box fdisp d)`, is a region relative to an origin not yet chosen. That reading is affine (a position plus a displacement is a position, `fix-padd`), Taffy holds such boxes (`FD-45` item 9, `records/findings.md:827`), and no floor operation accepts one where a point set is wanted (g12) |
+| 2 | How "extent non-negative by construction" is carried | **RESOLVED: a refined numerator in its own type**, `(data Extent ((d R)) (extent (v (refine I64 (>= 0)))))` | The refinement vocabulary can say `(>= 0)` of an `I64` and of nothing else: five operators against constants and binder levels (`lib/typing/refine.chiral:10-19`), and a base other than `I64` is refused (`lib/typing/kernel.chiral:1857-1858`; g09). A data field takes a refined `I64` (`prog/gate-refine-empty.chiral:148`; g03). The kernel then proves the bound at every construction: a negative literal and an unguarded runtime value are refused (g04, g05), a guarded one is admitted (g06, g07), and a destructured field rebuilds with no guard (g08). ⚑ *DESIGN audit 2026-11-23: g03 to g13 declare `Ext` and `Box` in the probe file itself. Re-measured with both in an imported module `gbox/box` carrying a `(module … (cat A) (alt upper))` line, as `prelude/box` will (§7, x1 to x7): an importer's negative literal and unguarded runtime value are refused, its literal and destructured rebuild admitted, so the bound holds across the boundary.* `Extent` is not a second displacement kind. It carries no arithmetic of its own: every sum, scale and split runs on the `extent-disp` view through E409's operations and re-enters by `extent-of` (row 5), so the cost `R10`'s question 15 refused for two nominal kinds, each generic operation written twice (`docs/arcs/parts/display-calculus-R10.md:539`), does not recur. It is the displacement with its proof carried, and the refined numerator is the only carrier a proof has here: a proof beside a `(Fix fdisp d)` field has nothing to be written in, since a refinement's base is `I64` alone (g09). A checked constructor over a `(Fix fdisp d)` field was the other carrier, and the raw constructor bypasses it while `enforcement/N54` is open (`docs/arcs/enforcement-arc.md:608`), so it is a gate where a check is available. An extent as its own type beside point and displacement is euclid's `Size2D` (`FD-252`, `records/findings.md:6996`, EUCLIDPT:592) |
 | 3 | Does an extent admit zero | **RESOLVED: yes** | The row says non-negative. A zero extent is the empty box, which `GE2`'s half-open predicate answers false at every point |
 | 4 | Whether a partition admits an empty member | **DEFERRED(`geometry/GE3`, `geometry/GE4`)** | The child list and the splits decide what a leaf may be; `GE1` only makes the empty box expressible |
 | 5 | How an extent meets the coordinate's arithmetic | **RESOLVED** | `extent-disp : (0 d R) (Extent d) -> (Fix fdisp d)`, total, the numerator rewrapped (g10's `ext-disp`); `extent-of : (0 d R) (Fix fdisp d) -> (Maybe (Extent d))`, `none` below zero (g06's guard). `GE4`'s row sums extents as displacements with `fix-add` (`docs/arcs/geometry-arc.md:117`); it does so on `extent-disp` views and re-enters through `extent-of`, so a sum that wraps negative answers `none` (g07) |
-| 6 | A far edge past `2^63` | **RESOLVED: stated per operation, refused on the checked path** | `box-far-x`, `box-far-y : (0 k Affine) (0 d R) (Box k d) -> (Fix k d)` add numerators, exact when `\|x + w\| < 2^63`, stated in the header as E409 states each bound (`lib/prelude/fixed.chiral:15-17`; FD-252's per-operation overflow, ruled into `:815`). `box-at : (0 k Affine) (0 d R) (Fix k d) (Fix k d) (Extent d) (Extent d) -> (Maybe (Box k d))` answers `none` where a far edge wraps; with `w >= 0` that is exactly `x + w < x`, one compare per axis (unprobed; the SPEC's gate measures it). The raw `box` constructor bypasses `box-at`, the limit E409 states for `fix` (`lib/prelude/fixed.chiral:42-43`), closed by `enforcement/N54` |
+| 6 | A far edge past `2^63` | **RESOLVED: stated per operation, refused on the checked path** | `box-far-x`, `box-far-y : (0 k Affine) (0 d R) (Box k d) -> (Fix k d)` add numerators, exact when `\|x + w\| < 2^63`, stated in the header as E409 states each bound (`lib/prelude/fixed.chiral:15-17`; FD-252's per-operation overflow, ruled into `:815`). `box-at : (0 k Affine) (0 d R) (Fix k d) (Fix k d) (Extent d) (Extent d) -> (Maybe (Box k d))` answers `none` where a far edge wraps; with `w >= 0` that is exactly `x + w < x`, one compare per axis. ⚑ *DESIGN audit 2026-11-23: it read "unprobed". Measured across the module boundary (§7, x5): `x = 5, w = 3` and `x = -5, w = 3` answer a box, `x = 2^63 - 1, w = 1` answers `none`, `x = 2^63 - 1, w = 0` answers a box. The SPEC's gate still carries it as a row and a mutant* The raw `box` constructor bypasses `box-at`, the limit E409 states for `fix` (`lib/prelude/fixed.chiral:42-43`), closed by `enforcement/N54` |
 | 7 | The far edge's kind | **RESOLVED: the origin's** | A position plus a displacement is a position, a displacement plus a displacement a displacement, so one numerator sum serves both kinds and the far edge is generic in `k`, as `fix-min` and `fix-max` are (`lib/prelude/fixed.chiral:65-66`). At `(Box fpos d)` it equals `fix-padd` of origin and `extent-disp`, the row's wording |
-| 8 | The operations `GE1` ships | **RESOLVED** | The two types; `extent-of`, `extent-disp`; `box-at`; the accessors `box-x`, `box-y : (Box k d) -> (Fix k d)` and `box-w`, `box-h : (Box k d) -> (Extent d)`; `box-far-x`, `box-far-y`. Containment is `GE2`'s, splits `GE4`'s. Placing a relative box at a position (g10's `box-place`) is one `fix-padd` per axis and no row consumes a relative box, so it is not shipped |
-| 9 | Module and names | **RESOLVED** | `lib/prelude/box.chiral`, `(module prelude/box (cat A) (alt upper))`, importing `prelude/prelude` and `prelude/fixed`: the base shelf (`MAP.md:113`) beside the coordinate it is generic over, E409's own placement. `Box` is the row's word, chosen because `Region` is the kernel's (`docs/arcs/geometry-arc.md:114`). `Extent` over the probes' `Ext`, a bare short word, and the row's own noun. The three fixture-local `Box` types import no `prelude/box` and do not collide (§2) |
+| 8 | The operations `GE1` ships | **RESOLVED** | The two types; `extent-of`, `extent-disp`; `box-at`; the accessors `box-x`, `box-y : (Box k d) -> (Fix k d)` and `box-w`, `box-h : (Box k d) -> (Extent d)`; `box-far-x`, `box-far-y`. Containment is `GE2`'s, splits `GE4`'s. Placing a relative box at a position (g10's `box-place`) is one `fix-padd` per axis and no row as written names a relative box (`docs/arcs/geometry-arc.md:115-125`), so it is not shipped. ⚑ *DESIGN audit 2026-11-23: it read "no row consumes a relative box". `GE3` is undesigned; if its design keeps children parent-relative, as Taffy does (`FD-45` item 9), it ships the placement beside that consumer* |
+| 9 | Module and names | **RESOLVED** | `lib/prelude/box.chiral`, `(module prelude/box (cat A) (alt upper))`, importing `prelude/prelude` and `prelude/fixed`: the base shelf (`MAP.md:113`) beside the coordinate it is generic over, E409's own placement. `Box` is the row's word, chosen because `Region` is the kernel's (`docs/arcs/geometry-arc.md:114`; the kind itself at `lib/typing/kernel.chiral:381-385`, ⚑ *DESIGN audit 2026-11-23: the roster cell's `:1084` is E39's row comment*). `Extent` over the probes' `Ext`, a bare short word, and the row's own noun. The three fixture-local `Box` types import no `prelude/box` and do not collide (§2) |
 | 10 | What a `Box` costs | **RESOLVED by rule, measured by the SPEC** | `Extent`, like `Fix`, is one constructor of one field, so `E265` makes it its numerator's word (`docs/definitions/status-ledger.md:215`); `R10` measured that for `Fix` (`docs/arcs/parts/display-calculus-R10.md:325`). A `Box` is one cell of four words. Not measured here |
-| 11 | The roster's `what` cell names `(Box d)` and a `(Fix fdisp d)` extent | **RESOLVED** | The cell was written by the arc's opening session from the author's terms "a region type … over `Fix`" (`docs/arcs/geometry-arc.md:21-24`), which C meets. g09 shows its two extent clauses cannot both hold; the mint rewrites the cell to `(Box k d)` and `(Extent d)` with a ⚑ citing this design |
+| 11 | The roster's `what` cell names `(Box d)` and a `(Fix fdisp d)` extent | **RESOLVED** | The cell was written by the arc's opening session from the author's terms "a region type … over `Fix`" (`docs/arcs/geometry-arc.md:21-24`), which C meets. g09 shows its two extent clauses cannot both hold; the cell is rewritten to `(Box k d)` and `(Extent d)` with a ⚑ citing this design, its kernel citation repointed to `lib/typing/kernel.chiral:381-385`. ⚑ *DESIGN audit 2026-11-23: it read "the mint rewrites the cell". `pack.py --mint` appends the two rows and sets the row's state and element only (`tools/pack/pack.py:1395-1399`); the rewrite is an edit to the arc's roster, owed by the session after the mint* |
 
 No NEEDS-AUTHOR. `CK70` stays owed for its own consumer, `E409`'s `fix-divmod`
 returning a `Pair` (`docs/arcs/parts/display-calculus-R10.md:540`); this design
@@ -222,8 +222,11 @@ adds nothing to it and takes nothing from it.
   fields are `Extent`, and `Extent` has no other consumer in the arc's rows. The
   consumers that make the pair rule hold are rows of this arc that take a
   `Box`: `geometry/GE2` (containment), `GE4` (splits), `GE10` and `GE12`
-  (`docs/arcs/geometry-arc.md:115-125`), so the row stays `new` and mints alone
-  (`docs/decisions/decision-primitive-with-consumer.md:86-92`).
+  (`docs/arcs/geometry-arc.md:115-125`), so the row stays `new` and mints alone:
+  a primitive with its consumers named (`docs/decisions/decision-primitive-with-consumer.md:100-102`),
+  its two types one element because neither is buildable without the other
+  (`:89-92`). ⚑ *DESIGN audit 2026-11-23: it cited `:86-92`, the `pair` row's
+  rule, for the named-consumer half*
 - **Band:** `UNASSIGNED`. The arc holds no block (`docs/arcs/geometry-arc.md:13`);
   the mint takes the next number free tree-wide
   (`docs/decisions/decision-lane-split.md`, bands advisory since 2026-09-06).
@@ -240,8 +243,9 @@ adds nothing to it and takes nothing from it.
 | E<NN> | box | design | the region value: Extent d, a numerator refined (>= 0), and (Box k d), an origin (Fix k d) and an Extent d per axis, in lib/prelude/box.chiral, category A, importing prelude/prelude and prelude/fixed; extent-of, extent-disp, box-at, box-x, box-y, box-w, box-h, box-far-x, box-far-y | ←E409 | SH |
 ```
 
-- **Roster:** the mint rewrites `geometry/GE1`'s `what` cell to `(Box k d)` and
-  `(Extent d)` with a ⚑ citing this design (§5 row 11).
+- **Roster:** the mint sets the row `minted` with its `E#`; the `what` cell's
+  rewrite to `(Box k d)` and `(Extent d)` with a ⚑ citing this design is the
+  session's edit after it (§5 row 11).
 - **Size:** four files and a fixture directory, about 450 lines added, none
   changed. Basis: E409's build at the same altitude (`wc -l`, 2026-11-23:
   `lib/prelude/fixed.chiral` 73, `prog/gate-fixed-point.chiral` 536 for 58 rows,
@@ -260,3 +264,83 @@ adds nothing to it and takes nothing from it.
 
 Every `E#` named here is already minted. Where one is owed, this names a roster
 row instead.
+
+## 7. DESIGN audit, 2026-11-23
+
+Bundle: `python3 tools/pack/pack.py geometry/GE1 --audit design`. Verdict
+**PASS**, seven fixes, no FLAG; `status: audited`, and the flip runs
+`pack.py geometry/GE1 --mint`.
+
+**The charter.** (1) Citation truth: every §2 `file:line` was opened and says
+what §2 says; the kernel citation the title carries from the roster cell is
+stale and is repointed in §5 row 9. (2) Phantom feature: no region, box or
+extent type exists in `lib/` or `prog/` outside the three fixtures, and no
+`prelude/box` module exists (`ls lib/prelude/`, 2026-11-23). (3) Shape
+honesty: six forms, each distinct on the origin's kind or the extent's carrier,
+each priced by a probe. (4) Decision discipline: one tier violation fixed
+(row 1); row 4 defers to two open roster rows. (5) Mint packet: band
+`UNASSIGNED` as the arc holds none, seven and six columns, `E409` the only
+`E#` named. (6) Position sweep: a pure value, no position owed; its one
+arithmetic hazard is row 6's, now measured.
+
+**The three questions the dispatch weighed.**
+
+- *Is `Extent` a second displacement type?* No: it is the displacement with
+  its proof carried, it has no arithmetic of its own, and E409's operations
+  serve it through `extent-disp`. A `(Fix fdisp d)` with a proof beside it has
+  no carrier (g09). Row 2 now says so.
+- *Does `(Box fdisp d)` make sense, or should `k` be `fpos` alone?* Restricting
+  `k` needs a field naming `fpos`, which is `CK70` (g01, g02), and no
+  refinement reaches a data index (g09). The extra inhabitant is coherent:
+  `box-far-x` at `fdisp` answers a displacement, so a relative box's far edge
+  is relative, and no floor signature admits one where a point set is wanted
+  (g12). It is not a stand-in under row 1's test, since nothing in C is
+  replaced when `CK70` lands.
+- *Are `GE2` and `GE4` still expressible?* `GE2`'s row as written
+  (`docs/arcs/geometry-arc.md:115`) is `fix-le` of the origin and `fix-lt`
+  against `box-far-x`, both at `fpos`, and `box-far-x` at `(Box fpos d)` answers
+  `(Fix fpos d)`. `GE4`'s row (`:117`) sums, scales and divides on
+  `extent-disp` views with `fix-add`, `fix-scale` and `fix-divmod`, takes a
+  child extent as `fix-psub` of two absolute edges, and re-enters through
+  `extent-of` and `box-at`, whose `none` is the split's refusal (x7). `GE4`'s
+  and `GE10`'s cells still say an extent is `(Fix fdisp d)`; that reads as the
+  view, and their designs inherit `Extent`.
+
+**Probe GE1 re-checked.** `records/probes/session-74287982-ge1.tar.xz` holds
+g01 to g16, its runner and `results.txt` at HEAD `3372137f`; each row of §2's
+table matches its source and its result line, including g06's `40 + (7 - 5)`,
+g07's wrap to `none`, and g10's six far-edge checks.
+
+**Probe GE1-audit, 2026-11-23**, on shredtower through
+`tools/contain/remote.sh -n ge1audit` at HEAD `f0d54484`, nothing compiled on
+the VM. `Extent`, `Box`, `extent-disp`, `extent-of`, `box-far-x` and `box-at`
+in a module `gbox/box` under a scratch root, imported by each program, resolved
+under `lib:prog:<root>`. ⚑ The sources sit in the auditing session's scratch
+and are owed an archive under `records/probes/` by the session.
+
+| program | result |
+|---|---|
+| x1: `(extent 42)` built by an importer | **exit 42** |
+| x2: `(extent -1)` built by an importer | **`load: cannot prove refinement`** |
+| x3: `(extent m)` from an importer's runtime `m`, no guard | **`load: cannot prove refinement`** |
+| x4: an importer's `(Box fpos 64)` at origin 1, extent 32 numerators; `box-far-x` | **exit 42** (numerator 96) |
+| x5: `box-at` at `(5, 3)`, `(2^63 - 1, 1)`, `(2^63 - 1, 0)`, `(-5, 3)` | **exit 13**: a box, `none`, a box, a box |
+| x6: an importer destructures an imported box's `w` and rebuilds it, no guard | **exit 42** |
+| x7: `extent-of` of `fix-psub` of 1 and 2 at `d = 64` | **exit 42**: `none` |
+
+**Fixes.** (1) Row 1's `.planning` citation replaced by the settled decisions
+that apply the ruling. (2) Row 2: the bound measured across the module boundary,
+and `Extent`'s relation to the displacement stated. (3) Row 6: the wrap compare
+measured. (4) Row 8: "no row consumes" narrowed to the rows as written, `GE3`
+named. (5) Row 9: the `Region` kind cited where it is. (6) Row 11 and §6's
+roster line: the cell rewrite is the session's, since `--mint` does not write
+it. (7) §6's consumer rule cited at `:100-102` and the one-element rule at
+`:89-92`.
+
+**Prior art.** As §2 states: `FD-252` item 7 and euclid's `Size2D` for an
+extent typed apart from point and vector, `FD-45` item 9 for Taffy's relative
+and absolute boxes. How published rectangle types carry a non-negative extent
+stays owed research, and the call does not lean on it.
+
+**Minted `E418`.** **Next:** `python3 tools/pack/pack.py E418 --spec --start`, after the session
+rewrites the roster cell.
