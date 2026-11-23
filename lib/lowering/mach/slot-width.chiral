@@ -2,6 +2,9 @@
 ; closed sum, read by the typed SSA (lib/lowering/tal/ssa.chiral i-sget /
 ; i-sput), the executable IR (lib/lowering/tal/ir.chiral ti-sget / ti-sput), the
 ; erased transport (lib/typing/erased-nf.chiral n-sget / n-sput) and the Mach
-; fields sgt / spt. A width costs one constructor and its arms. sw16 is a
+; fields sgt / spt / rgt. A width costs one constructor and its arms. sw16 is a
 ; 16-bit slot at 2i, sw64 a word slot at 8i, each past the cell's length word.
-(data SlotW () (sw16) (sw64))
+; sw8 (E392) is the byte width, at i with no scale: ti-sget / ti-sput at sw8
+; reach one byte past the length word, ti-rget at sw8 one byte at a raw
+; address. No typed producer emits sw8 yet (LE56 types it).
+(data SlotW () (sw16) (sw64) (sw8))

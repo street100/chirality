@@ -12,8 +12,8 @@
 #     tools/test/census (judge_blob's roots) and built with $CC; shape's input
 #     is two tracked modules whose heads are shorter than `-fail` (the whole
 #     tree's readings outgrow the judge's arena under the 1024 MB cap). No subject reaches wl-path
-#     (prog/demo/wl-client.chiral): its env-open extern does not lower under
-#     the native compiler, so R26 and M26 are absent (records/bounds-census.md);
+#     (prog/demo/wl-client.chiral): its env-open extern lowers since E392, but
+#     no row for wl-path is written, so R26 and M26 are absent (records/bounds-census.md);
 #   - the mutants of docs/elements/specs/E314-guard-audit-SPEC.md §4, each a
 #     scratch copy of one file with one def (two for M9) put back to its body
 #     before E314: the needle is tools/test/samples/e314/mut/<M>.new, the

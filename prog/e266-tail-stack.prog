@@ -18,7 +18,8 @@
 ;          every stack argument changes on every transition
 ;   G5     the stub of an entry of area 1: `sub=<7 bytes> mov=<5> j1=<2 at 52>
 ;          j2=<2 at 104> call=<3 at 158> rel=<the call's target less the
-;          entry's offset>`, hex, read from the ELF at e_entry
+;          entry's offset>`, hex, read from the ELF past the 13-byte start-cell
+;          store E392 put at e_entry, so every offset counts from the `sub`
 ;   G6     G1's code: `run=<n> calls=<n>`, the count of the tail site's run
 ;          (load, store into [rbp+16], teardown and jmp) inside g1-go, and of
 ;          the calls naming g1-go from inside g1-go
@@ -252,14 +253,14 @@
         (case (offs-lookup offs "g5-main")
           (none (ts-say "G5" "err no g5-main label"))
           ((some off)
-            (let (s code-off)
+            (let (s (+ code-off 13))
               (ts-say "G5"
                 (ts-c3 "sub=" (ts-hex b s 7)
                 (ts-c3 " mov=" (ts-hex b (+ s 7) 5)
                 (ts-c3 " j1=" (ts-hex b (+ s 52) 2)
                 (ts-c3 " j2=" (ts-hex b (+ s 104) 2)
                 (ts-c3 " call=" (ts-hex b (+ s 158) 3)
-                  (str-cat " rel=" (i64->str (- (+ 165 (ts-s32 b (+ s 161))) (+ entry-stub-len off)))))))))))))))))
+                  (str-cat " rel=" (i64->str (- (+ 178 (ts-s32 b (+ s 161))) (+ entry-stub-len off)))))))))))))))))
 
 ; emit one subject; `ok` and <id>.elf, or the refusal
 (def ts-emit-b (=> Str Str (List NFn) (Maybe Bytes))

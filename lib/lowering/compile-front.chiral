@@ -529,7 +529,7 @@
               ((port-ok)    (fl-ok (seal-erase (specialize-singletons sig)))))))))))
 ;
 ; E270 -- the entry's type is judged against the stub's contract. The stub
-; (`entry-stub-v2`, lowering/compile-emit.chiral:116-119) passes the constant 0
+; (`entry-stub-v2`, lowering/compile-emit.chiral:125-128) passes the constant 0
 ; in edi, calls the entry once, and reads eax back as the exit status. So the
 ; entry is a Pi whose domain admits every I64 (`subtype 0 I64 D`) or is Unit
 ; (`conv 0 D Unit`), and whose codomain at a fresh variable is below I64; any

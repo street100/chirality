@@ -29,7 +29,8 @@
 ;   R1  tools/test/samples/e272_reject_def_named_heapptr.prog, a def heapptr
 ;       (PRB-131)                                    refused, exit 1, D heapptr
 ;   R2-R6  e272/r2..r6: a def heapbase, heapend, heapreserve, arena-grow,
-;       nb-heap-allocated, the other five labels x-fin defines
+;       nb-heap-allocated, and R9, R10 e272/r9, r10: a def startsp,
+;       nb-start-sp (E392), the other seven labels x-fin defines
 ;                                                    refused, exit 1, D <label>
 ;   R7  e272/r7_lit0.prog, a def $lit0, a literal cell's label before E310
 ;                                     compiles; the ELF prints `alloc 42`, exits 20
@@ -43,10 +44,11 @@
 ; source asserted to differ from the base (M0 excepted) and its whole red set
 ; pinned (E272's SPEC §4; M4 and M5 by E310's SPEC §3 step 1):
 ;   M0  no edit: the mutants' path itself      red set empty
-;   M1  asm-reloc: m-insert-new back to m-insert, today's replacing insert  R1-R6
+;   M1  asm-reloc: m-insert-new back to m-insert, today's replacing insert
+;                                              R1-R6, R9, R10
 ;   M2  compile-emit: first-dup-go reads an empty image   C2 answers D nb-bcat
 ;   M3  asm-reloc: the table refuses on its first insert, naming e272-m3
-;                                              R1-R8 and C1
+;                                              R1-R10 and C1
 ;   M4  lowering/label: lbl-lit back to $lit<n>   R7
 ;   M5  lowering/label: lbl-b back to $b<n>       R8
 ;
@@ -173,11 +175,13 @@
     (cons (gdl-refuse cc ls tmp tag "R4" "a def named heapreserve is refused" (str-cat gdl-d "heapreserve") "")
     (cons (gdl-refuse cc ls tmp tag "R5" "a def named arena-grow is refused" (str-cat gdl-d "arena-grow") "")
     (cons (gdl-refuse cc ls tmp tag "R6" "a def named nb-heap-allocated is refused" (str-cat gdl-d "nb-heap-allocated") "")
+    (cons (gdl-refuse cc ls tmp tag "R9" "a def named startsp is refused (E392)" (str-cat gdl-d "startsp") "")
+    (cons (gdl-refuse cc ls tmp tag "R10" "a def named nb-start-sp is refused (E392)" (str-cat gdl-d "nb-start-sp") "")
     (cons (gdl-runs cc ls tmp tag "R7" "a def named $lit0, a literal cell's label, compiles, prints alloc 42 and exits 20" 20 "alloc 42\n")
     (cons (gdl-runs cc ls tmp tag "R8" "a def named $b0, a branch label, compiles, prints alloc 42 and exits 20" 20 "alloc 42\n")
     (cons (gdl-runs cc ls tmp tag "C1" "PRB-131's control compiles, prints alloc 42 and exits 20" 20 "alloc 42\n")
     (cons (gdl-refuse cc ls tmp tag "C2" "a def named nb-bcat keeps first-dup-go's message" (str-cat gdl-fdg "nb-bcat") gdl-d)
-          (the (List GdlRow) nil)))))))))))))
+          (the (List GdlRow) nil)))))))))))))))
 
 (declare gdl-reds (-> (List GdlRow) Str))
 (def gdl-reds
@@ -208,9 +212,9 @@
 (def gdl-pinned (-> Str Str)
   (lam (label)
     (cond ((str-eq label "M0") "")
-          ((str-eq label "M1") "R1 R2 R3 R4 R5 R6 ")
+          ((str-eq label "M1") "R1 R2 R3 R4 R5 R6 R9 R10 ")
           ((str-eq label "M2") "C2 ")
-          ((str-eq label "M3") "R1 R2 R3 R4 R5 R6 R7 R8 C1 ")
+          ((str-eq label "M3") "R1 R2 R3 R4 R5 R6 R9 R10 R7 R8 C1 ")
           ((str-eq label "M4") "R7 ")
           ((str-eq label "M5") "R8 ")
           (else "?"))))

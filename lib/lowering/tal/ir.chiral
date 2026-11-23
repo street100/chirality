@@ -36,7 +36,8 @@
   ; unsafe-adjacent by construction; never produced by lowering pure code,
   ; only by hand-authored tal (lib/sys-tal.chiral).
   (ti-sys (dst I64) (nr I64) (args (List I64)))  ; dst := linux syscall nr(args)
-  (ti-bptr (dst I64) (src I64)))                 ; dst := payload address of a byte cell
+  (ti-bptr (dst I64) (src I64))                  ; dst := payload address of a byte cell
+  (ti-rget (dst I64) (w SlotW) (base I64) (off I64)))  ; E392: dst := the w-wide word at base + off * width; hand TAL only (LE56)
 
 ; a block is a chain of instructions ending in ret or case; branches carry
 ; the constructor tag, the slots its fields bind into (empty for enums), and
@@ -74,4 +75,5 @@
       ((ti-sget dst w ptr idx) (none))
       ((ti-sput w ptr idx val) (none))
       ((ti-sys dst nr args) (none))
-      ((ti-bptr dst src) (none)))))
+      ((ti-bptr dst src) (none))
+      ((ti-rget dst w base off) (none)))))

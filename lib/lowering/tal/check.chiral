@@ -227,12 +227,13 @@
     (none false)
     ((some got) (case got ((tt-word) true) (_ (ck-carrier-in? ce got dns)))))))
 ; a read at sw64 is a Buf or an Arr slot, at sw16 an Hbuf or an Harr slot; a
-; write at sw64 is a Buf slot or a Bbuf's length word, at sw16 an Hbuf slot
+; write at sw64 is a Buf slot or a Bbuf's length word, at sw16 an Hbuf slot;
+; no buffer type holds sw8 slots (E392: hand TAL only), so a typed sw8 access refuses
 (def slot-get-carriers (-> SlotW (List Str))
-  (lam (w) (case w ((sw64) (cons "Buf" (cons "Arr" nil))) ((sw16) (cons "Hbuf" (cons "Harr" nil))))))
+  (lam (w) (case w ((sw64) (cons "Buf" (cons "Arr" nil))) ((sw16) (cons "Hbuf" (cons "Harr" nil))) ((sw8) nil))))
 (def slot-put-carriers (-> SlotW (List Str))
-  (lam (w) (case w ((sw64) (cons "Buf" (cons "Bbuf" nil))) ((sw16) (cons "Hbuf" nil)))))
-(def slot-val-ty (-> SlotW TalTy) (lam (w) (case w ((sw64) (tt-word)) ((sw16) (tt-i64)))))
+  (lam (w) (case w ((sw64) (cons "Buf" (cons "Bbuf" nil))) ((sw16) (cons "Hbuf" nil)) ((sw8) nil))))
+(def slot-val-ty (-> SlotW TalTy) (lam (w) (case w ((sw64) (tt-word)) ((sw16) (tt-i64)) ((sw8) (tt-i64)))))
 ; the byte face's handle: a Bytes cell, or a constructor-less Bbuf
 (def ck-bytes-handle? (-> CEnv REnv I64 Bool)
   (lam (ce env r) (case (renv-get env r)

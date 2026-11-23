@@ -19,8 +19,8 @@
 
 (def noenc (-> I64 Bytes) (lam (d) (str->bytes "")))
 
-; E259: a slot access names its width, `slot16` or `slot64`
-(def slot-w (-> SlotW Str) (lam (w) (case w ((sw16) "slot16") ((sw64) "slot64"))))
+; E259: a slot access names its width, `slot16` or `slot64` (E392: `slot8`)
+(def slot-w (-> SlotW Str) (lam (w) (case w ((sw16) "slot16") ((sw64) "slot64") ((sw8) "slot8"))))
 
 ; the field-slot list of an alo, rendered "r1 r4 r7"
 (def slots (-> (List I64) Str)
@@ -155,4 +155,7 @@
                              (str-cat "[" (str-cat (r idx) "]")))))))))
     (lam (w ptr idx val) (line (str-cat (slot-w w)                         ; spt (E259)
                            (str-cat " " (str-cat (r ptr) (str-cat "[" (str-cat (r idx)
-                             (str-cat "] := " (r val)))))))))))
+                             (str-cat "] := " (r val)))))))))
+    (lam (w dst base off) (line (str-cat (r dst)                           ; rgt (E392)
+                            (str-cat " = rget-" (str-cat (slot-w w) (str-cat " " (str-cat (r base)
+                              (str-cat " " (r off)))))))))))

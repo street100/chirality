@@ -1,0 +1,309 @@
+; e392-host-subject -- E392's subject generator, Phase 191
+; (docs/elements/specs/E392-every-extern-tree-calls-on-SPEC.md §3 step 5, §4). A
+; raw entry module on prog/e273-i64str-subject.chiral's shape, its one entry
+; `e392-host-subject` named as compile-main by tools/test/judge.sh's judge_blob.
+; It writes to stdout one ELF of hand-written TAL that links whatever native-lib,
+; link-lib (sys-lib's routines among them), x-fin and entry stub the lib/ it was
+; built over holds, so a mutant of any of them runs without a compiler build.
+;
+; The ELF's entry calls the six routines, every arm of each, and prints one line
+; per call, a label then its fields in decimal, in this order (§4's table):
+;
+;   T1 <tag> <ms> <c>, T2      nb-time-mono 7, twice
+;   SL <tag> <c> <elapsed>     nb-sleep-ms 9 10, elapsed by two nb-time-mono reads
+;   SN <tag> <errno> <c>       nb-sleep-ms 9 -1
+;   SI <sa> <um> <it> <tag> <ms> <t>   a SIGALRM handler (a `ret`, and an
+;                              rt_sigreturn restorer under SA_RESTORER) written
+;                              into an mmap'd RWX page through the address - 8
+;                              cell idiom, rt_sigaction (13), rt_sigprocmask
+;                              unblocking it (14), a 200 ms one-shot setitimer
+;                              (38), then nb-sleep-ms 9 1000
+;   SB <get> <b0> <b1> <b2>    a 3-byte cell of zeros, ti-sput sw8 at index 1 of
+;                              300, ti-sget sw8 at index 1, the bytes by ti-bget
+;   TE <nnp> <sc> <tag> <errno> <c>   prctl(PR_SET_NO_NEW_PRIVS) (157), a
+;                              seccomp filter (317) answering errno 22 for nr 228
+;                              and allowing every other, then nb-time-mono 7
+;   EV1 <tag> <value> <same>   nb-env-view of nb-env-open's word and E392K; same
+;                              is 1 when the cap handed back is the word passed
+;   EV2 <tag>, EV3, EV4        keys E392, E392A=B, NOPE
+;   P0 <tag> <idx> <same>      nb-sys-socketpair, then nb-poll2 a b 0
+;   PA <tag> <idx>             one byte sent on b by nb-sock-send, nb-poll2 a b 1000
+;   PB <tag> <idx>             that byte read on a by nb-sock-recv, one sent on a,
+;                              nb-poll2 a b 1000
+;   PE <tag> <errno> <same>    setrlimit(RLIMIT_NOFILE, {1, 1}) (160), nb-poll2 a b 0
+;
+; The seccomp filter is irreversible, so TE follows every line that reads the
+; clock. A result cell is read by a helper whose boxed ti-tcase arms answer the
+; tag and the fields through ti-retn (E263), so the entry runs straight through.
+; The harness syscalls are the subject's own: it calls `emit` directly, so H7
+; (compile-emit's ck-tiprog) never reads them, as E273's subject's.
+(import "lowering/compile-emit")
+(import "ports/stdio")
+
+(declare hs-app (-> (List TInstr) (List TInstr) (List TInstr)))
+(def hs-app (lam (xs ys) (case xs (nil ys) ((cons h t) (cons h (hs-app t ys))))))
+(declare hs-seq (-> (List TInstr) TCode TCode))
+(def hs-seq (lam (is k) (case is (nil k) ((cons i r) (t-seq i (hs-seq r k))))))
+
+; ---- the literals: ti-lit indexes this table ---------------------------------
+(def hs-lits (List Str)
+  (cons " " (cons "T1" (cons "T2" (cons "SL" (cons "SN" (cons "SI" (cons "SB" (cons "TE"
+  (cons "EV1" (cons "EV2" (cons "EV3" (cons "EV4" (cons "P0" (cons "PA" (cons "PB" (cons "PE"
+  (cons "E392K" (cons "E392" (cons "E392A=B" (cons "NOPE" (cons "-" nil))))))))))))))))))))))
+
+; ---- one printed line -----------------------------------------------------------
+; a field: a word printed in decimal, or a byte cell printed as it is
+(data HsF () (hs-num (r I64)) (hs-str (r I64)))
+; acc holds the line so far; k is the next free register
+(declare hs-fields (-> (List HsF) I64 I64 (List TInstr)))
+(def hs-fields
+  (lam (fs acc k)
+    (case fs
+      (nil (cons (ti-call k "wrap-print" (cons acc nil)) nil))
+      ((cons f r)
+        (cons (ti-lit k 0)
+        (cons (ti-call (+ k 1) "nb-bcat" (cons acc (cons k nil)))
+          (case f
+            ((hs-num x)
+              (cons (ti-call (+ k 2) "nb-i64s" (cons x nil))
+              (cons (ti-call (+ k 3) "nb-bcat" (cons (+ k 1) (cons (+ k 2) nil)))
+                (hs-fields r (+ k 3) (+ k 4)))))
+            ((hs-str x)
+              (cons (ti-call (+ k 3) "nb-bcat" (cons (+ k 1) (cons x nil)))
+                (hs-fields r (+ k 3) (+ k 4)))))))))))
+(def hs-line (-> I64 (List HsF) I64 (List TInstr))
+  (lam (lit fs k) (cons (ti-lit k lit) (hs-fields fs k (+ k 1)))))
+(declare hs-nums (-> (List I64) (List HsF)))
+(def hs-nums (lam (rs) (case rs (nil nil) ((cons r t) (cons (hs-num r) (hs-nums t))))))
+
+; ---- cell writes, the audit probe's helpers --------------------------------------
+; nb-cell-put-i64 cell off v, the offset and value in registers k, k+1, result k+2
+(def hs-put (-> I64 I64 I64 I64 (List TInstr))
+  (lam (cell off v k)
+    (cons (ti-const k off) (cons (ti-const (+ k 1) v)
+      (cons (ti-call (+ k 2) "nb-cell-put-i64" (cons cell (cons k (cons (+ k 1) nil)))) nil)))))
+; the same with the value already in register vr
+(def hs-putr (-> I64 I64 I64 I64 (List TInstr))
+  (lam (cell off vr k)
+    (cons (ti-const k off)
+      (cons (ti-call (+ k 2) "nb-cell-put-i64" (cons cell (cons k (cons vr nil)))) nil))))
+; ti-bput p idx byte, registers k and k+1
+(def hs-b (-> I64 I64 I64 I64 (List TInstr))
+  (lam (p i v k) (cons (ti-const k i) (cons (ti-const (+ k 1) v) (cons (ti-bput p k (+ k 1)) nil)))))
+
+; ---- the result readers ----------------------------------------------------------
+(def hs-r3 (-> I64 I64 I64 I64 TCode)
+  (lam (t a b k) (t-seq (ti-const k t) (ti-retn (cons k (cons a (cons b nil)))))))
+(def hs-r4 (-> I64 I64 I64 I64 I64 TCode)
+  (lam (t a b c k) (t-seq (ti-const k t) (ti-retn (cons k (cons a (cons b (cons c nil))))))))
+(def hs-br (-> I64 (List I64) TCode (Pair (Pair I64 (List I64)) TCode))
+  (lam (tag binds code) (pair (pair tag binds) code)))
+
+; TimeR: time-r 0 (ms c), time-err 1 (errno c) -> tag, field, cap
+(def hs-time-t TIFn
+  (ti-fn "hs-time" 1 10
+    (ti-tcase 0 true
+      (cons (hs-br 0 (cons 1 (cons 2 nil)) (hs-r3 0 1 2 3))
+      (cons (hs-br 1 (cons 4 (cons 5 nil)) (hs-r3 1 4 5 6))
+        nil))
+      none)))
+; SleepR: slept 0 (t), interrupted 1 (ms t), sleep-err 2 (errno t) -> tag, field (0 for slept), cap
+(def hs-sleep-t TIFn
+  (ti-fn "hs-sleep" 1 12
+    (ti-tcase 0 true
+      (cons (hs-br 0 (cons 1 nil) (t-seq (ti-const 2 0) (hs-r3 0 2 1 3)))
+      (cons (hs-br 1 (cons 4 (cons 5 nil)) (hs-r3 1 4 5 6))
+      (cons (hs-br 2 (cons 7 (cons 8 nil)) (hs-r3 2 7 8 9))
+        nil)))
+      none)))
+; EnvR: env-r 0 (v e), env-none 1 (e) -> tag, value (the literal "-" for none), cap
+(def hs-env-t TIFn
+  (ti-fn "hs-env" 1 10
+    (ti-tcase 0 true
+      (cons (hs-br 0 (cons 1 (cons 2 nil)) (hs-r3 0 1 2 3))
+      (cons (hs-br 1 (cons 4 nil) (t-seq (ti-lit 5 20) (hs-r3 1 5 4 6)))
+        nil))
+      none)))
+; Poll2R: poll2-r 0 (idx a b), poll2-err 1 (errno a b) -> tag, field, a, b
+(def hs-poll-t TIFn
+  (ti-fn "hs-poll" 1 12
+    (ti-tcase 0 true
+      (cons (hs-br 0 (cons 1 (cons 2 (cons 3 nil))) (hs-r4 0 1 2 3 4))
+      (cons (hs-br 1 (cons 5 (cons 6 (cons 7 nil))) (hs-r4 1 5 6 7 8))
+        nil))
+      none)))
+; SockPairR: sp-ok 0 (a b), sp-err 1 (msg) -> tag, a, b (-1, -1 on error)
+(def hs-sp-t TIFn
+  (ti-fn "hs-sp" 1 10
+    (ti-tcase 0 true
+      (cons (hs-br 0 (cons 1 (cons 2 nil)) (hs-r3 0 1 2 3))
+      (cons (hs-br 1 (cons 4 nil) (t-seq (ti-const 5 -1) (hs-r3 1 5 5 6)))
+        nil))
+      none)))
+
+; ---- the lines -------------------------------------------------------------------
+; T1, T2 at base k
+(def hs-t (-> I64 I64 (List TInstr))
+  (lam (lit k)
+    (cons (ti-const (+ k 1) 7)
+    (cons (ti-call (+ k 2) "nb-time-mono" (cons (+ k 1) nil))
+    (cons (ti-calln (cons (+ k 3) (cons (+ k 4) (cons (+ k 5) nil))) "hs-time" (cons (+ k 2) nil))
+      (hs-line lit (hs-nums (cons (+ k 3) (cons (+ k 4) (cons (+ k 5) nil)))) (+ k 10)))))))
+
+(def hs-sl (List TInstr)
+  (cons (ti-const 301 7)
+  (cons (ti-call 302 "nb-time-mono" (cons 301 nil))
+  (cons (ti-calln (cons 303 (cons 304 (cons 305 nil))) "hs-time" (cons 302 nil))
+  (cons (ti-const 306 9)
+  (cons (ti-const 307 10)
+  (cons (ti-call 308 "nb-sleep-ms" (cons 306 (cons 307 nil)))
+  (cons (ti-calln (cons 309 (cons 310 (cons 311 nil))) "hs-sleep" (cons 308 nil))
+  (cons (ti-call 312 "nb-time-mono" (cons 301 nil))
+  (cons (ti-calln (cons 313 (cons 314 (cons 315 nil))) "hs-time" (cons 312 nil))
+  (cons (ti-prim 316 (op-sub) 314 304)
+    (hs-line 3 (hs-nums (cons 309 (cons 311 (cons 316 nil)))) 320))))))))))))
+
+(def hs-sn (List TInstr)
+  (cons (ti-const 401 9)
+  (cons (ti-const 402 -1)
+  (cons (ti-call 403 "nb-sleep-ms" (cons 401 (cons 402 nil)))
+  (cons (ti-calln (cons 404 (cons 405 (cons 406 nil))) "hs-sleep" (cons 403 nil))
+    (hs-line 4 (hs-nums (cons 404 (cons 405 (cons 406 nil)))) 410))))))
+
+; SI, the audit probe's handler (records/probes/session-5ac3cc62-e392-audit.tar.xz)
+; at base 500: 501 = 0, 502 = 1, 503 = 8
+(def hs-si (List TInstr)
+  (hs-app (cons (ti-const 501 0) (cons (ti-const 502 1) (cons (ti-const 503 8)
+          (cons (ti-const 504 4096) (cons (ti-const 505 7) (cons (ti-const 506 34) (cons (ti-const 507 -1)
+          (cons (ti-sys 508 9 (cons 501 (cons 504 (cons 505 (cons 506 (cons 507 (cons 501 nil)))))))   ; mmap RWX
+          (cons (ti-prim 509 (op-sub) 508 503) nil)))))))))                                         ; the page less 8
+  (hs-app (hs-b 509 0 195 510)                                                                       ; c3 ret
+  (hs-app (hs-b 509 1 184 512) (hs-app (hs-b 509 2 15 514) (hs-app (hs-b 509 3 0 516) (hs-app (hs-b 509 4 0 518)
+  (hs-app (hs-b 509 5 0 520) (hs-app (hs-b 509 6 15 522) (hs-app (hs-b 509 7 5 524)                 ; b8 0f 00 00 00 0f 05
+  ; struct kernel_sigaction: handler, flags (SA_RESTORER), restorer, mask
+  (hs-app (cons (ti-const 526 32) (cons (ti-bnew 527 526) (cons (ti-prim 528 (op-add) 508 502) nil)))
+  (hs-app (hs-putr 527 0 508 530) (hs-app (hs-put 527 8 67108864 533) (hs-app (hs-putr 527 16 528 536) (hs-app (hs-put 527 24 0 539)
+  (hs-app (cons (ti-bptr 542 527) (cons (ti-const 543 14) (cons (ti-sys 544 13 (cons 543 (cons 542 (cons 501 (cons 503 nil))))) nil)))
+  ; rt_sigprocmask(SIG_UNBLOCK, {SIGALRM}, 0, 8)
+  (hs-app (cons (ti-bnew 545 503) nil)
+  (hs-app (hs-put 545 0 8192 546)
+  (hs-app (cons (ti-bptr 549 545) (cons (ti-sys 550 14 (cons 502 (cons 549 (cons 501 (cons 503 nil))))) nil))
+  ; itimerval: interval 0 0, value 0 s 200000 us
+  (hs-app (cons (ti-bnew 551 526) nil)
+  (hs-app (hs-put 551 0 0 552) (hs-app (hs-put 551 8 0 555) (hs-app (hs-put 551 16 0 558) (hs-app (hs-put 551 24 200000 561)
+  (hs-app (cons (ti-bptr 564 551) (cons (ti-sys 565 38 (cons 501 (cons 564 (cons 501 nil)))) nil))
+  (hs-app (cons (ti-const 566 9) (cons (ti-const 567 1000)
+          (cons (ti-call 568 "nb-sleep-ms" (cons 566 (cons 567 nil)))
+          (cons (ti-calln (cons 569 (cons 570 (cons 571 nil))) "hs-sleep" (cons 568 nil)) nil))))
+    (hs-line 5 (hs-nums (cons 544 (cons 550 (cons 565 (cons 569 (cons 570 (cons 571 nil))))))) 575)))))))))))))))))))))))))))
+
+(def hs-sb (List TInstr)
+  (cons (ti-const 601 3)
+  (cons (ti-bnew 602 601)
+  (cons (ti-const 603 0)
+  (cons (ti-const 604 1)
+  (cons (ti-const 605 2)
+  (cons (ti-bput 602 603 603)
+  (cons (ti-bput 602 604 603)
+  (cons (ti-bput 602 605 603)
+  (cons (ti-const 606 300)
+  (cons (ti-sput (sw8) 602 604 606)
+  (cons (ti-sget 607 (sw8) 602 604)
+  (cons (ti-bget 608 602 603)
+  (cons (ti-bget 609 602 604)
+  (cons (ti-bget 610 602 605)
+    (hs-line 6 (hs-nums (cons 607 (cons 608 (cons 609 (cons 610 nil))))) 615))))))))))))))))
+
+; TE at base 700: 701 = 0, 702 = 1. The filter's four sock_filter words: ld [0]
+; (the syscall number), jeq 228 0 1, ret SECCOMP_RET_ERRNO|22, ret ALLOW
+(def hs-te (List TInstr)
+  (hs-app (cons (ti-const 701 0) (cons (ti-const 702 1) (cons (ti-const 703 38)
+          (cons (ti-sys 704 157 (cons 703 (cons 702 (cons 701 (cons 701 (cons 701 nil)))))) nil))))
+  (hs-app (cons (ti-const 705 32) (cons (ti-bnew 706 705) nil))
+  (hs-app (hs-put 706 0 32 707) (hs-app (hs-put 706 8 979269320725 710) (hs-app (hs-put 706 16 1407469372833798 713)
+  (hs-app (hs-put 706 24 9223090561878065158 716)
+  (hs-app (cons (ti-const 719 16) (cons (ti-bnew 720 719) (cons (ti-bptr 721 706) nil)))
+  (hs-app (hs-put 720 0 4 722) (hs-app (hs-putr 720 8 721 725)
+  (hs-app (cons (ti-bptr 728 720) (cons (ti-sys 729 317 (cons 702 (cons 701 (cons 728 nil)))) nil))
+  (hs-app (cons (ti-const 730 7)
+          (cons (ti-call 731 "nb-time-mono" (cons 730 nil))
+          (cons (ti-calln (cons 732 (cons 733 (cons 734 nil))) "hs-time" (cons 731 nil)) nil)))
+    (hs-line 7 (hs-nums (cons 704 (cons 729 (cons 732 (cons 733 (cons 734 nil)))))) 740)))))))))))))
+
+; EV1 at base 800, its cap in 801; EV2 to EV4 at bases 850, 870, 890
+(def hs-ev1 (List TInstr)
+  (cons (ti-call 801 "nb-env-open" nil)
+  (cons (ti-lit 802 16)
+  (cons (ti-call 803 "nb-env-view" (cons 801 (cons 802 nil)))
+  (cons (ti-calln (cons 804 (cons 805 (cons 806 nil))) "hs-env" (cons 803 nil))
+  (cons (ti-prim 807 (op-eqi) 806 801)
+  (cons (ti-const 808 1)
+  (cons (ti-prim 809 (op-sub) 808 807)                ; eqi answers true at tag 0
+    (hs-line 8 (cons (hs-num 804) (cons (hs-str 805) (cons (hs-num 809) nil))) 815)))))))))
+(def hs-ev (-> I64 I64 I64 (List TInstr))
+  (lam (lit key k)
+    (cons (ti-lit (+ k 1) key)
+    (cons (ti-call (+ k 2) "nb-env-view" (cons 801 (cons (+ k 1) nil)))
+    (cons (ti-calln (cons (+ k 3) (cons (+ k 4) (cons (+ k 5) nil))) "hs-env" (cons (+ k 2) nil))
+      (hs-line lit (cons (hs-num (+ k 3)) nil) (+ k 8)))))))
+
+; same: 1 when both caps handed back are the words passed, in a and b
+(def hs-same2 (-> I64 I64 I64 I64 I64 (List TInstr))
+  (lam (a2 b2 a b k)
+    (cons (ti-prim k (op-eqi) a2 a)
+    (cons (ti-prim (+ k 1) (op-eqi) b2 b)
+    (cons (ti-prim (+ k 2) (op-bor) k (+ k 1))
+    (cons (ti-const (+ k 3) 1)
+    (cons (ti-prim (+ k 4) (op-sub) (+ k 3) (+ k 2)) nil)))))))
+
+; P0 to PE at base 1000: a in 1003, b in 1004
+(def hs-p (List TInstr)
+  (hs-app (cons (ti-call 1001 "nb-sys-socketpair" nil)
+          (cons (ti-calln (cons 1002 (cons 1003 (cons 1004 nil))) "hs-sp" (cons 1001 nil))
+          (cons (ti-const 1005 0)
+          (cons (ti-call 1006 "nb-poll2" (cons 1003 (cons 1004 (cons 1005 nil))))
+          (cons (ti-calln (cons 1007 (cons 1008 (cons 1009 (cons 1010 nil)))) "hs-poll" (cons 1006 nil)) nil)))))
+  (hs-app (hs-same2 1009 1010 1003 1004 1011)
+  (hs-app (hs-line 12 (hs-nums (cons 1007 (cons 1008 (cons 1015 nil)))) 1020)
+  ; PA: one byte on b, then a is readable
+  (hs-app (cons (ti-lit 1101 20)
+          (cons (ti-call 1102 "nb-sock-send" (cons 1004 (cons 1101 nil)))
+          (cons (ti-const 1103 1000)
+          (cons (ti-call 1104 "nb-poll2" (cons 1003 (cons 1004 (cons 1103 nil))))
+          (cons (ti-calln (cons 1105 (cons 1106 (cons 1107 (cons 1108 nil)))) "hs-poll" (cons 1104 nil)) nil)))))
+  (hs-app (hs-line 13 (hs-nums (cons 1105 (cons 1106 nil))) 1110)
+  ; PB: that byte read on a, one sent on a, then b is readable
+  (hs-app (cons (ti-const 1201 1)
+          (cons (ti-call 1202 "nb-sock-recv" (cons 1003 (cons 1201 nil)))
+          (cons (ti-call 1203 "nb-sock-send" (cons 1003 (cons 1101 nil)))
+          (cons (ti-call 1204 "nb-poll2" (cons 1003 (cons 1004 (cons 1103 nil))))
+          (cons (ti-calln (cons 1205 (cons 1206 (cons 1207 (cons 1208 nil)))) "hs-poll" (cons 1204 nil)) nil)))))
+  (hs-app (hs-line 14 (hs-nums (cons 1205 (cons 1206 nil))) 1210)
+  ; PE: RLIMIT_NOFILE (7) lowered to 1, so poll's nfds of 2 is past it: EINVAL
+  (hs-app (cons (ti-const 1301 16) (cons (ti-bnew 1302 1301) nil))
+  (hs-app (hs-put 1302 0 1 1303) (hs-app (hs-put 1302 8 1 1306)
+  (hs-app (cons (ti-const 1309 7) (cons (ti-bptr 1310 1302) (cons (ti-sys 1311 160 (cons 1309 (cons 1310 nil)))
+          (cons (ti-call 1312 "nb-poll2" (cons 1003 (cons 1004 (cons 1005 nil))))
+          (cons (ti-calln (cons 1313 (cons 1314 (cons 1315 (cons 1316 nil)))) "hs-poll" (cons 1312 nil)) nil)))))
+  (hs-app (hs-same2 1315 1316 1003 1004 1317)
+    (hs-line 15 (hs-nums (cons 1313 (cons 1314 (cons 1321 nil)))) 1325))))))))))))))
+
+(def hs-body (List TInstr)
+  (hs-app (hs-t 1 100) (hs-app (hs-t 2 200) (hs-app hs-sl (hs-app hs-sn (hs-app hs-si (hs-app hs-sb (hs-app hs-te
+  (hs-app hs-ev1 (hs-app (hs-ev 9 17 850) (hs-app (hs-ev 10 18 870) (hs-app (hs-ev 11 19 890)
+    hs-p))))))))))))
+
+(def hs-entry TIFn (ti-fn "hs-entry" 1 1400 (hs-seq hs-body (t-seq (ti-const 1399 0) (ti-ret 1399)))))
+(def hs-fns (List TIFn)
+  (cons hs-entry (cons hs-time-t (cons hs-sleep-t (cons hs-env-t (cons hs-poll-t (cons hs-sp-t nil)))))))
+
+(def hs-off (-> (Maybe I64) I64) (lam (m) (case m ((some v) v) (none 0))))
+(def e392-host-subject (=> I64 I64)
+  (lam (n)
+    (let (image (app-tfn hs-fns (app-tfn native-lib link-lib)))
+    (case (emit image (strs->bytes hs-lits))
+      ((asm-dup l) (do (trace (str-cat "duplicate label: " l)) 1))
+      ((asm-ok code offs)
+        (do (put (bytes->str (assemble-elf code (hs-off (offs-lookup offs "hs-entry")) (hs-off (offs-lookup offs "heapptr"))
+              (hs-off (offs-lookup offs "heapbase")) (hs-off (offs-lookup offs "heapend")) (hs-off (offs-lookup offs "heapreserve"))
+              (hs-off (offs-lookup offs "startsp")) (area-of (tail-areas image) "hs-entry")))) 0))))))

@@ -31,8 +31,8 @@
 ;           R25 is prog/resolve.prog on a blank line, its output today, a
 ;           constant labelled with its origin (records/author-calls.md:547).
 ;           R27 is prog/shape-census.prog over two tracked modules whose heads
-;           are shorter than `-fail`: exit 0 and its `census` line. R26, wl-path, is absent: no native build
-;           reaches it, its env-open extern does not lower. R28, str-trunc, is
+;           are shorter than `-fail`: exit 0 and its `census` line. R26, wl-path, is absent: its env-open
+;           extern lowers since E392, but no row for it is written. R28, str-trunc, is
 ;           absent: its repair is under prog/scriba, held for the scriba lane as
 ;           scriba/S15 (records/bounds-census.md)
 ;   M0      the mutants handed in, in the table's order

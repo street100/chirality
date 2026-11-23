@@ -587,6 +587,17 @@
 
                       (cons (a-bytes (b1 195))                         ; c3       ret
 
+; nb-start-sp (E392) -- the kernel's initial stack pointer, read out. The entry
+; stub stores rsp into the startsp cell before anything moves it, so the word
+; read here addresses argc, then the argv pointers, a zero word, the envp
+; pointers and a zero word (nb-env-open walks past argv to envp). A leaf, as
+; nb-heap-allocated is, and in `fin` because its cell is.
+                      (cons (a-label "nb-start-sp")
+
+                      (cons (a-rel 7 e-ldheap "startsp")               ; rax = *startsp
+
+                      (cons (a-bytes (b1 195))                         ; c3       ret
+
                       (cons (a-align 4096)
 
                         (cons (a-label "heapptr")
@@ -605,7 +616,11 @@
 
                                   (cons (a-bytes (b8 0))
 
-                                    (the (List Asm) nil)))))))))))))))))))))))))
+                                (cons (a-label "startsp")                ; E392: the kernel's initial rsp
+
+                                  (cons (a-bytes (b8 0))
+
+                                    (the (List Asm) nil))))))))))))))))))))))))))))))
 
 )
 
@@ -743,16 +758,31 @@
 (def x-sload-half Bytes (bc3 (bc3 (b1 72) (b1 15) (b1 183)) (bcat (b1 68) (b1 72)) (b1 8)))  ; movzx rax, word [rax+rcx*2+8]
 (def x-sstore-word Bytes (bcat (bc3 (b1 72) (b1 137) (b1 84)) (bcat (b1 200) (b1 8))))      ; mov [rax+rcx*8+8], rdx
 (def x-sstore-half Bytes (bcat (bc3 (b1 102) (b1 137) (b1 84)) (bcat (b1 72) (b1 8))))      ; mov [rax+rcx*2+8], dx
+(def x-sload-byte Bytes (bcat (bc3 (b1 72) (b1 15) (b1 182)) (bc3 (b1 68) (b1 8) (b1 8))))   ; movzx rax, byte [rax+rcx+8] (E392)
+(def x-sstore-byte Bytes (bcat (bcat (b1 136) (b1 84)) (bcat (b1 8) (b1 8))))               ; mov [rax+rcx+8], dl (E392)
 (def x-sgt (-> SlotW I64 I64 I64 (List Asm))
   (lam (w dst ptr idx)
     (one-b (bc3 (bcat (x-load-rax ptr) (x-load-rcx idx))
-                (case w ((sw64) x-sload-word) ((sw16) x-sload-half))
+                (case w ((sw64) x-sload-word) ((sw16) x-sload-half) ((sw8) x-sload-byte))
                 (x-store-rax dst)))))
 (def x-spt (-> SlotW I64 I64 I64 (List Asm))
   (lam (w ptr idx val)
     (one-b (bc3 (bcat (x-load-rax ptr) (x-load-rcx idx))
                 (x-load-rdx val)
-                (case w ((sw64) x-sstore-word) ((sw16) x-sstore-half))))))
+                (case w ((sw64) x-sstore-word) ((sw16) x-sstore-half) ((sw8) x-sstore-byte))))))
+
+; E392, the raw-load face: x-sgt's shape with no length word to skip, the
+; word at [rax + rcx*w], the base address in rax and the width-scaled index
+; in rcx. Hand TAL only (ti-rget): it reads memory no cell owns, the
+; initial stack's envp vector.
+(def x-rload-word Bytes (bcat (bcat (b1 72) (b1 139)) (bcat (b1 4) (b1 200))))              ; mov rax, [rax+rcx*8]
+(def x-rload-half Bytes (bcat (bc3 (b1 72) (b1 15) (b1 183)) (bcat (b1 4) (b1 72))))         ; movzx rax, word [rax+rcx*2]
+(def x-rload-byte Bytes (bcat (bc3 (b1 72) (b1 15) (b1 182)) (bcat (b1 4) (b1 8))))          ; movzx rax, byte [rax+rcx]
+(def x-rgt (-> SlotW I64 I64 I64 (List Asm))
+  (lam (w dst base off)
+    (one-b (bc3 (bcat (x-load-rax base) (x-load-rcx off))
+                (case w ((sw64) x-rload-word) ((sw16) x-rload-half) ((sw8) x-rload-byte))
+                (x-store-rax dst)))))
 
 (def x-bln (-> I64 I64 (List Asm))
 
@@ -1948,4 +1978,5 @@
 
     x-gbnw                                                           ; gbnw (E91)
     x-sgt                                                            ; sgt (E259)
-    x-spt))                                                          ; spt (E259)
+    x-spt                                                            ; spt (E259)
+    x-rgt))                                                          ; rgt (E392)

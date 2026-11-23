@@ -8,8 +8,8 @@
 # last command, its inputs handed on stdin as lines. The rows and the mutants
 # are listed in the judge's header. What is here:
 #
-#   - the ten row sources, R1 tools/test/samples/e272_reject_def_named_heapptr.prog
-#     and R2-R8, C1, C2 under tools/test/samples/e272/, each resolved under
+#   - the twelve row sources, R1 tools/test/samples/e272_reject_def_named_heapptr.prog
+#     and R2-R10, C1, C2 under tools/test/samples/e272/, each resolved under
 #     lib:prog with nothing appended: each defines its own compile-main, and a
 #     second one fails `duplicate label` (tools/test/linear-record.sh:14-16);
 #   - the six compilers M0-M5, M0-M3 of docs/elements/specs/E272-duplicate-label-SPEC.md
@@ -69,6 +69,8 @@ row R3 "$FX/r3_heapend.prog"
 row R4 "$FX/r4_heapreserve.prog"
 row R5 "$FX/r5_arena_grow.prog"
 row R6 "$FX/r6_nb_heap_allocated.prog"
+row R9 "$FX/r9_startsp.prog"
+row R10 "$FX/r10_nb_start_sp.prog"
 row R7 "$FX/r7_lit0.prog"
 row R8 "$FX/r8_b0.prog"
 row C1 "$FX/c1_hp_ctl.prog"

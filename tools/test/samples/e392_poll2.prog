@@ -1,0 +1,40 @@
+; e392_poll2.prog -- Phase 191's F1 (E392; docs/elements/specs/E392-every-extern-tree-calls-on-SPEC.md
+; §4). A hermetic poll2 over an AF_UNIX socketpair: poll with nothing written,
+; write one byte on b, poll, read it on a, write one on a, poll, printing each
+; idx, then close both caps.
+; exit 42 = `t -1`, `a 0`, `b 1` on stdout
+; poll2-err exits 11, sp-err 10, a failed send 12, a failed or closed recv 13.
+; Before E392 poll2 had no crossing-wraps row, so this program did not compile.
+(import "prelude/prelude")
+(import "ports/ports")
+
+(def compile-main (=> I64 I64)
+  (lam (n)
+    (case (socketpair unit)
+      ((sp-err m) 10)
+      ((sp-ok a b)
+        (case (poll2 a b 0)
+          ((poll2-err e a1 b1) (case (sock-close a1) (unit (case (sock-close b1) (unit 11)))))
+          ((poll2-r i1 a1 b1)
+            (case (print (str-cat "t " (i64->str i1)))
+              (unit
+                (case (sock-send b1 (str->bytes "x"))
+                  ((send-err m) (case (sock-close a1) (unit 12)))
+                  ((send-r b2)
+                    (case (poll2 a1 b2 1000)
+                      ((poll2-err e a2 b3) (case (sock-close a2) (unit (case (sock-close b3) (unit 11)))))
+                      ((poll2-r i2 a2 b3)
+                        (case (print (str-cat "a " (i64->str i2)))
+                          (unit
+                            (case (sock-recv a2 1)
+                              ((recv-err m) (case (sock-close b3) (unit 13)))
+                              ((recv-closed a3) (case (sock-close a3) (unit (case (sock-close b3) (unit 13)))))
+                              ((recv-r bs a3)
+                                (case (sock-send a3 (str->bytes "y"))
+                                  ((send-err m) (case (sock-close b3) (unit 12)))
+                                  ((send-r a4)
+                                    (case (poll2 a4 b3 1000)
+                                      ((poll2-err e a5 b4) (case (sock-close a5) (unit (case (sock-close b4) (unit 11)))))
+                                      ((poll2-r i3 a5 b4)
+                                        (case (print (str-cat "b " (i64->str i3)))
+                                          (unit (case (sock-close a5) (unit (case (sock-close b4) (unit 42))))))))))))))))))))))))))

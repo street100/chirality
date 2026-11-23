@@ -68,8 +68,8 @@
 (def e259-acc-instr (-> TInstr E259Acc E259Acc)
   (lam (i c) (case c ((e259-acc a b d e f g)
     (case i
-      ((ti-sget dst w p x) (case w ((sw64) (e259-acc (+ a 1) b d e f g)) ((sw16) (e259-acc a (+ b 1) d e f g))))
-      ((ti-sput w p x v) (case w ((sw64) (e259-acc a b (+ d 1) e f g)) ((sw16) (e259-acc a b d (+ e 1) f g))))
+      ((ti-sget dst w p x) (case w ((sw64) (e259-acc (+ a 1) b d e f g)) ((sw16) (e259-acc a (+ b 1) d e f g)) ((sw8) c)))
+      ((ti-sput w p x v) (case w ((sw64) (e259-acc a b (+ d 1) e f g)) ((sw16) (e259-acc a b d (+ e 1) f g)) ((sw8) c)))
       ((ti-bget dst p x) (e259-acc a b d e (+ f 1) g))
       ((ti-bput p x v) (e259-acc a b d e f (+ g 1)))
       (_ c))))))

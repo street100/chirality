@@ -15,10 +15,6 @@
 ; Altitude note (`.planning/BUILD-ORDER.md` A1/A2): this is one instance of the
 ; clone-instead-of-import pattern. The rest are E151/E152/E154.
 
-; ─── Effect row stubs (bare =>, membrane tracks via extern name) ──────────────
-(extern port (=> Unit Unit))
-(extern port-close (=> Unit Unit))
-
 ; ─── Data declarations ───────────────────────────────────────────────────────
 (data Zipper ((A (type 0)))
   (zipper (focus (Maybe A)) (path (List I64))))
@@ -151,4 +147,4 @@
   (lam (puf)
     (case puf
       ((puffer id name type-name handle z dirty u mark kr)
-        (port-close unit)))))
+        unit))))

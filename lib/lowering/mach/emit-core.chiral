@@ -62,6 +62,7 @@
       ((ti-bptr dst src) (cenv-del c dst))
       ((ti-sget dst w ptr idx) (cenv-del c dst))
       ((ti-sput w ptr idx val) c)
+      ((ti-rget dst w b o) (cenv-del c dst))
       ((ti-call dst fname args) (cenv-del c dst))
       ((ti-calln dsts fname args) (cenv-del-all c dsts)))))
 
@@ -135,6 +136,7 @@
       ((ti-bptr dst sr) (res-kill-vreg res dst))
       ((ti-sget dst w pp ii) (res-kill-vreg res dst))
       ((ti-sput w pp ii vv) res)
+      ((ti-rget dst w b o) (res-kill-vreg res dst))
       ((ti-call dst f as) (res-kill-vreg res dst))
       ((ti-calln ds f as) (res-kill-vregs res ds)))))
 
@@ -189,6 +191,7 @@
       ((ti-bptr dst src) (emit-i ((mach-bpr m) dst src) "bpr"))
       ((ti-sget dst w ptr idx) (emit-i ((mach-sgt m) w dst ptr idx) "sgt"))
       ((ti-sput w ptr idx val) (emit-i ((mach-spt m) w ptr idx val) "spt"))
+      ((ti-rget dst w b o) (emit-i ((mach-rgt m) w dst b o) "rgt"))
       ((ti-call dst fname args)
         ; the target owns the whole call -- register args AND, past its
         ; register budget, a bracketed stack zone no per-arg hook can express.

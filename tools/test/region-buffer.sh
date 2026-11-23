@@ -118,7 +118,7 @@ m() { scratch "$1"; edit "$S/lib-$1/$2" "$3" "$4"; mutant "$1" "$2" "$?"; }
 m MB1 "$LDR" '(case (conv 0 (eval-term nil tyt) (eval-term nil fty))' '(case true'
 m MB2 "$LDR" '(true (case (buf-carriers-empty? s)' '(true (case true'
 m MB3 "$LDR" '(true (case (or (not (buf-unit-name? name)) (seal-unit-ok? s))' '(true (case true'
-m MB4 "$X64" '(case w ((sw64) x-sstore-word) ((sw16) x-sstore-half))' '(case w ((sw64) x-sstore-word) ((sw16) x-store-byte))'
+m MB4 "$X64" '(case w ((sw64) x-sstore-word) ((sw16) x-sstore-half) ((sw8) x-sstore-byte))' '(case w ((sw64) x-sstore-word) ((sw16) x-store-byte) ((sw8) x-sstore-byte))'
 m MB5 "$X64" '(b1 139) (b1 68)) (bcat (b1 200)' '(b1 139) (b1 68)) (bcat (b1 136)'
 m MB6 "$BYT" '(t-seq (ti-call 6 "nb-wcopy" (cons 2 (cons 0 (cons 5 (cons 4 nil)))))' '(t-seq (ti-call 6 "nb-id" (cons 0 nil))'
 m MB7 "$BYT" '(t-seq (ti-call 9 "nb-wcopy" (cons 5 (cons 1 (cons 8 (cons 7 nil)))))' \

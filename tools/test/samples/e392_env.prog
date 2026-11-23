@@ -1,0 +1,15 @@
+; e392_env.prog -- Phase 191's F2 and F3 (E392; docs/elements/specs/E392-every-extern-tree-calls-on-SPEC.md
+; §4). Opens the environment the kernel handed the program, views E392K, prints
+; its value or `none`, and closes the cap.
+; exit 42 = the value of E392K on stdout, or `none` when it is unset
+; Before E392 env-open, env-view and env-close had no crossing-wraps row, so this
+; program did not compile.
+(import "prelude/prelude")
+(import "ports/ports")
+
+(def compile-main (=> I64 I64)
+  (lam (n)
+    (let (1 e0 (env-open unit))
+      (case (env-view e0 "E392K")
+        ((env-r v e1) (case (print v) (unit (case (env-close e1) (unit 42)))))
+        ((env-none e1) (case (print "none") (unit (case (env-close e1) (unit 42)))))))))

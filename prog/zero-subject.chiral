@@ -102,7 +102,7 @@
       ((asm-ok code offs)
         (do (put (bytes->str (assemble-elf code (zs-off (offs-lookup offs "zs-entry")) (zs-off (offs-lookup offs "heapptr"))
               (zs-off (offs-lookup offs "heapbase")) (zs-off (offs-lookup offs "heapend")) (zs-off (offs-lookup offs "heapreserve"))
-              (area-of (tail-areas image) "zs-entry")))) 0))))))
+              (zs-off (offs-lookup offs "startsp")) (area-of (tail-areas image) "zs-entry")))) 0))))))
 
 (def zs-helpers (List TIFn) (cons zs-scan (cons zs-dirty (cons zs-nz (cons zs-many nil)))))
 (def zero-subject-full (=> I64 I64) (lam (n) (zs-elf (cons zs-entry-full zs-helpers))))

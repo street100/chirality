@@ -66,7 +66,9 @@
                   ((recv-r chunk peer3)
                     (case (on-peer-lines wl2 pl (str-cat pbuf (bytes->str chunk)) m)
                       ((rlr wl3 pl2 pbuf2 m2)
-                        (rloop (the RSt (rst wl3 peer3 pl2 wbuf pbuf2 m2)))))))))))))))
+                        (rloop (the RSt (rst wl3 peer3 pl2 wbuf pbuf2 m2))))))))))
+          ((poll2-err e wl2 peer2)   ; poll failed; both caps come back
+            (rdie wl2 peer2 pl "render: poll failed" 1)))))))
 
 ; the staged entry: a spawned renderer receives its one port from the parent
 (def node-main (=> (1 peer Sock) Unit)

@@ -1866,6 +1866,283 @@
 (t-seq (ti-prim 12 (op-add) 9 11)
 (ti-ret 12))))))))))))))))
 
+; ---- E392: the clock, socket and environment routines ------------------------
+; Six crossings that had no routine (lib/ports/clock.port, lib/ports/sock.port's
+; poll2) and the four helpers the environment walk needs. Each answers the
+; port's own sum, built by ti-cona at the declared tags, and threads the cap it
+; was handed back unchanged: a cap is the word it arrived as. None issues
+; ti-sys: each calls a floor above (nb-sys-clock-gettime, nb-sys-nanosleep,
+; nb-sys-poll) or reads memory, so none needs a sys-row (H7). A comparison
+; answers Bool, true at tag 0, and a ti-tcase arm has no join, so every split
+; runs each arm to its own ti-ret and every walk is a self tail call.
+;
+; nb-time-mono(c) -> TimeR: time-r=0 (ms c), time-err=1 (errno c).
+; CLOCK_MONOTONIC (clock 1) in ms, by nb-now-ms's arithmetic.
+(def nb-time-mono-t TIFn
+  (ti-fn "nb-time-mono" 1 20
+    (t-seq (ti-const 1 16)
+    (t-seq (ti-bnew 2 1)                                 ; the timespec cell
+    (t-seq (ti-const 3 1)                                ; E392 time-mono: CLOCK_MONOTONIC
+    (t-seq (ti-call 4 "nb-sys-clock-gettime" (cons 3 (cons 2 nil)))
+    (t-seq (ti-const 5 0)                                ; E392 time-mono: the error threshold
+    (t-seq (ti-prim 6 (op-lti) 4 5)
+      (ti-tcase 6 false
+        (cons (pair (pair 0 nil)                         ; r < 0: (time-err errno c)
+          (t-seq (ti-const 7 0)
+          (t-seq (ti-prim 8 (op-sub) 7 4)
+          (t-seq (ti-cona 9 1 (cons 8 (cons 0 nil)))
+            (ti-ret 9)))))
+        (cons (pair (pair 1 nil)                         ; (time-r ms c)
+          (t-seq (ti-const 10 0)
+          (t-seq (ti-call 11 "nb-cell-i64" (cons 2 (cons 10 nil)))
+          (t-seq (ti-const 12 8)
+          (t-seq (ti-call 13 "nb-cell-i64" (cons 2 (cons 12 nil)))
+          (t-seq (ti-const 14 1000)
+          (t-seq (ti-prim 15 (op-mul) 11 14)
+          (t-seq (ti-const 16 1000000)                   ; E392 time-mono: nanoseconds per ms
+          (t-seq (ti-prim 17 (op-div) 13 16)
+          (t-seq (ti-prim 18 (op-add) 15 17)
+          (t-seq (ti-cona 19 0 (cons 18 (cons 0 nil)))
+            (ti-ret 19))))))))))))
+        nil))
+        none)))))))))
+
+; nb-sleep-ms(t, n) -> SleepR: slept=0 (t), interrupted=1 (remaining-ms t),
+; sleep-err=2 (errno t). The request is (n / 1000, (n % 1000) * 10^6); op-div
+; and op-mod are Euclidean, so a negative n asks a negative second and the
+; kernel answers EINVAL. nanosleep cut short by a handler answers -EINTR and
+; leaves the remainder in the second cell, read as nb-now-ms reads its cell.
+(def nb-sleep-ms-t TIFn
+  (ti-fn "nb-sleep-ms" 2 25
+    (t-seq (ti-const 2 16)
+    (t-seq (ti-bnew 3 2)                                 ; the request
+    (t-seq (ti-bnew 4 2)                                 ; the remainder
+    (t-seq (ti-const 5 1000)
+    (t-seq (ti-prim 6 (op-div) 1 5)                      ; seconds
+    (t-seq (ti-prim 7 (op-mod) 1 5)
+    (t-seq (ti-const 8 1000000)
+    (t-seq (ti-prim 9 (op-mul) 7 8)                      ; E392 sleep-ms: the request's nanoseconds
+    (t-seq (ti-const 10 0)
+    (t-seq (ti-call 11 "nb-cell-put-i64" (cons 3 (cons 10 (cons 6 nil))))
+    (t-seq (ti-const 12 8)
+    (t-seq (ti-call 13 "nb-cell-put-i64" (cons 3 (cons 12 (cons 9 nil))))
+    (t-seq (ti-call 14 "nb-sys-nanosleep" (cons 3 (cons 4 nil)))
+    (t-seq (ti-prim 15 (op-eqi) 14 10)
+      (ti-tcase 15 false
+        (cons (pair (pair 0 nil)                         ; r = 0: (slept t)
+          (t-seq (ti-cona 16 0 (cons 0 nil))
+            (ti-ret 16)))
+        (cons (pair (pair 1 nil)
+          (t-seq (ti-const 17 -4)                        ; E392 sleep-ms: -EINTR
+          (t-seq (ti-prim 18 (op-eqi) 14 17)
+            (ti-tcase 18 false
+              (cons (pair (pair 0 nil)                   ; (interrupted remaining-ms t)
+                (t-seq (ti-call 19 "nb-cell-i64" (cons 4 (cons 10 nil)))   ; E392 sleep-ms: the remainder's seconds
+                (t-seq (ti-call 20 "nb-cell-i64" (cons 4 (cons 12 nil)))   ; E392 sleep-ms: the remainder's nanoseconds
+                (t-seq (ti-prim 21 (op-mul) 19 5)
+                (t-seq (ti-prim 22 (op-div) 20 8)
+                (t-seq (ti-prim 23 (op-add) 21 22)
+                (t-seq (ti-cona 24 1 (cons 23 (cons 0 nil)))
+                  (ti-ret 24))))))))
+              (cons (pair (pair 1 nil)                   ; (sleep-err errno t)
+                (t-seq (ti-prim 21 (op-sub) 10 14)
+                (t-seq (ti-cona 24 2 (cons 21 (cons 0 nil)))   ; E392 sleep-ms: sleep-err
+                  (ti-ret 24))))
+              nil))
+              none))))
+        nil))
+        none)))))))))))))))))
+
+; nb-poll2(a, b, timeout-ms) -> Poll2R: poll2-r=0 (idx a b), poll2-err=1
+; (errno a b). One poll over nb-pollfd-fill's two entries (fd i32@0, events
+; i16@4 POLLIN, revents i16@6; entry i at 8i): idx -1 when the deadline passed,
+; else 0 when entry 0's revents is nonzero, else 1. On failure both caps come
+; back with the errno.
+(def nb-poll2-t TIFn
+  (ti-fn "nb-poll2" 3 24
+    (t-seq (ti-call 3 "nb-pollfd-fill" (cons 0 (cons 1 nil)))
+    (t-seq (ti-const 4 2)
+    (t-seq (ti-call 5 "nb-sys-poll" (cons 3 (cons 4 (cons 2 nil))))
+    (t-seq (ti-const 6 0)                                ; E392 poll2: the error threshold
+    (t-seq (ti-prim 7 (op-lti) 5 6)
+      (ti-tcase 7 false
+        (cons (pair (pair 0 nil)                         ; r < 0: (poll2-err errno a b)
+          (t-seq (ti-const 8 0)
+          (t-seq (ti-prim 9 (op-sub) 8 5)
+          (t-seq (ti-cona 10 1 (cons 9 (cons 0 (cons 1 nil))))
+            (ti-ret 10)))))
+        (cons (pair (pair 1 nil)
+          (t-seq (ti-const 11 0)
+          (t-seq (ti-prim 12 (op-eqi) 5 11)
+            (ti-tcase 12 false
+              (cons (pair (pair 0 nil)                   ; r = 0: the deadline passed
+                (t-seq (ti-const 13 -1)                  ; E392 poll2: the timeout's idx
+                (t-seq (ti-cona 14 0 (cons 13 (cons 0 (cons 1 nil))))
+                  (ti-ret 14))))
+              (cons (pair (pair 1 nil)                   ; r > 0: which entry is ready
+                (t-seq (ti-const 15 6)                   ; E392 poll2: entry 0's revents, low byte
+                (t-seq (ti-bget 16 3 15)
+                (t-seq (ti-const 17 7)                   ; E392 poll2: entry 0's revents, high byte
+                (t-seq (ti-bget 18 3 17)
+                (t-seq (ti-prim 19 (op-bor) 16 18)
+                (t-seq (ti-prim 20 (op-eqi) 19 11)
+                  (ti-tcase 20 false
+                    (cons (pair (pair 0 nil)             ; entry 0 quiet: idx 1
+                      (t-seq (ti-const 21 1)
+                      (t-seq (ti-cona 22 0 (cons 21 (cons 0 (cons 1 nil))))
+                        (ti-ret 22))))
+                    (cons (pair (pair 1 nil)             ; entry 0 ready: idx 0
+                      (t-seq (ti-cona 23 0 (cons 11 (cons 0 (cons 1 nil))))
+                        (ti-ret 23)))
+                    nil))
+                    none))))))))
+              nil))
+              none))))
+        nil))
+        none))))))))
+
+; nb-env-open() -> Env: the address of envp[0]. The entry stub stored the
+; kernel's initial rsp in the startsp cell (lowering/x64/mach.chiral x-fin,
+; nb-start-sp); there the kernel put argc, the argv pointers, a zero word, the
+; envp pointers and a zero word (.planning/sources/LXBINFMTELFC.txt:311-343),
+; so envp starts at sp + 8 * (argc + 2). Unit argument, so no parameter.
+(def nb-env-open-t TIFn
+  (ti-fn "nb-env-open" 0 8
+    (t-seq (ti-call 0 "nb-start-sp" nil)                 ; the kernel's rsp, at argc
+    (t-seq (ti-const 1 0)
+    (t-seq (ti-rget 2 (sw64) 0 1)                        ; argc
+    (t-seq (ti-const 3 2)                                ; E392 env-open: argc's word and argv's zero word
+    (t-seq (ti-prim 4 (op-add) 2 3)
+    (t-seq (ti-const 5 8)
+    (t-seq (ti-prim 6 (op-mul) 4 5)
+    (t-seq (ti-prim 7 (op-add) 0 6)
+      (ti-ret 7)))))))))))
+
+; nb-env-view(e, key) -> EnvR: env-r=0 (v e), env-none=1 (e). The first entry
+; `key=value` of envp whose name is exactly key; its value copied out.
+(def nb-env-view-t TIFn
+  (ti-fn "nb-env-view" 2 4
+    (t-seq (ti-const 2 0)
+    (t-seq (ti-call 3 "nb-env-scan" (cons 0 (cons 1 (cons 2 nil))))
+      (ti-ret 3)))))
+
+; nb-env-scan(e, key, i): entry i of envp, ti-rget at the word width (i is a
+; word index); the zero word past the last entry answers env-none.
+(def nb-env-scan-t TIFn
+  (ti-fn "nb-env-scan" 3 19
+    (t-seq (ti-rget 3 (sw64) 0 2)                        ; p = envp[i]
+    (t-seq (ti-const 4 0)
+    (t-seq (ti-prim 5 (op-eqi) 3 4)
+      (ti-tcase 5 false
+        (cons (pair (pair 0 nil) (t-seq (ti-cona 6 1 (cons 0 nil)) (ti-ret 6)))   ; E392 env-scan: the zero word, env-none
+        (cons (pair (pair 1 nil)
+          (t-seq (ti-blen 7 1)
+          (t-seq (ti-call 8 "nb-env-key" (cons 3 (cons 1 (cons 4 (cons 7 nil)))))
+          (t-seq (ti-prim 9 (op-lti) 8 4)
+            (ti-tcase 9 false
+              (cons (pair (pair 0 nil)                   ; no match: the next entry
+                (t-seq (ti-const 10 1)
+                (t-seq (ti-prim 11 (op-add) 2 10)
+                (t-seq (ti-call 12 "nb-env-scan" (cons 0 (cons 1 (cons 11 nil))))
+                  (ti-ret 12)))))
+              (cons (pair (pair 1 nil)                   ; the value starts at p + o
+                (t-seq (ti-prim 13 (op-add) 3 8)
+                (t-seq (ti-call 14 "nb-env-len" (cons 13 (cons 4 nil)))
+                (t-seq (ti-bnew 15 14)
+                (t-seq (ti-call 16 "nb-env-copy" (cons 15 (cons 13 (cons 4 (cons 14 nil)))))
+                (t-seq (ti-cona 17 0 (cons 16 (cons 0 nil)))
+                  (ti-ret 17)))))))
+              nil))
+              none)))))
+        nil))
+        none))))))
+
+; nb-env-key(p, key, j, k) -> the value's offset in entry p, or -1. Byte j of
+; the key against byte j of the entry, ti-rget at the byte width; at the key's
+; end (j = k) the entry must hold '=' (61). A key byte 0 or '=' answers -1, so
+; a key holding either matches nothing, and an entry's terminator, unequal to
+; every key byte left, never matches.
+(def nb-env-key-t TIFn
+  (ti-fn "nb-env-key" 4 24
+    (t-seq (ti-prim 4 (op-eqi) 2 3)
+      (ti-tcase 4 false
+        (cons (pair (pair 0 nil)                         ; j = k: the key's end
+          (t-seq (ti-rget 5 (sw8) 0 2)
+          (t-seq (ti-const 6 61)
+          (t-seq (ti-prim 7 (op-eqi) 5 6)                ; E392 env-key: '=' after the key
+            (ti-tcase 7 false
+              (cons (pair (pair 0 nil) (t-seq (ti-const 8 1) (t-seq (ti-prim 9 (op-add) 2 8) (ti-ret 9))))
+              (cons (pair (pair 1 nil) (t-seq (ti-const 10 -1) (ti-ret 10)))
+              nil))
+              none)))))
+        (cons (pair (pair 1 nil)
+          (t-seq (ti-bget 11 1 2)                        ; the key's byte j
+          (t-seq (ti-const 12 0)
+          (t-seq (ti-prim 13 (op-eqi) 11 12)
+            (ti-tcase 13 false
+              (cons (pair (pair 0 nil) (t-seq (ti-const 14 -1) (ti-ret 14)))   ; a zero byte in the key
+              (cons (pair (pair 1 nil)
+                (t-seq (ti-const 15 61)
+                (t-seq (ti-prim 16 (op-eqi) 11 15)       ; E392 env-key: '=' in the key
+                  (ti-tcase 16 false
+                    (cons (pair (pair 0 nil) (t-seq (ti-const 17 -1) (ti-ret 17)))
+                    (cons (pair (pair 1 nil)
+                      (t-seq (ti-rget 18 (sw8) 0 2)      ; the entry's byte j
+                      (t-seq (ti-prim 19 (op-eqi) 18 11)
+                        (ti-tcase 19 false
+                          (cons (pair (pair 0 nil)
+                            (t-seq (ti-const 20 1)
+                            (t-seq (ti-prim 21 (op-add) 2 20)
+                            (t-seq (ti-call 22 "nb-env-key" (cons 0 (cons 1 (cons 21 (cons 3 nil)))))
+                              (ti-ret 22)))))
+                          (cons (pair (pair 1 nil) (t-seq (ti-const 23 -1) (ti-ret 23)))
+                          nil))
+                          none))))
+                    nil))
+                    none))))
+              nil))
+              none)))))
+        nil))
+        none))))
+
+; nb-env-len(q, n) -> n plus the count of bytes from q + n to the first zero byte.
+(def nb-env-len-t TIFn
+  (ti-fn "nb-env-len" 2 8
+    (t-seq (ti-rget 2 (sw8) 0 1)
+    (t-seq (ti-const 3 0)
+    (t-seq (ti-prim 4 (op-eqi) 2 3)
+      (ti-tcase 4 false
+        (cons (pair (pair 0 nil) (ti-ret 1))
+        (cons (pair (pair 1 nil)
+          (t-seq (ti-const 5 1)
+          (t-seq (ti-prim 6 (op-add) 1 5)
+          (t-seq (ti-call 7 "nb-env-len" (cons 0 (cons 6 nil)))
+            (ti-ret 7)))))
+        nil))
+        none))))))
+
+; nb-env-copy(v, q, j, n) -> v, its bytes j to n - 1 written from q + j.
+(def nb-env-copy-t TIFn
+  (ti-fn "nb-env-copy" 4 9
+    (t-seq (ti-prim 4 (op-lti) 2 3)
+      (ti-tcase 4 false
+        (cons (pair (pair 0 nil)
+          (t-seq (ti-rget 5 (sw8) 1 2)
+          (t-seq (ti-bput 0 2 5)
+          (t-seq (ti-const 6 1)
+          (t-seq (ti-prim 7 (op-add) 2 6)
+          (t-seq (ti-call 8 "nb-env-copy" (cons 0 (cons 1 (cons 7 (cons 3 nil)))))
+            (ti-ret 8)))))))
+        (cons (pair (pair 1 nil) (ti-ret 0))
+        nil))
+        none))))
+
+; nb-env-close(e) -> Unit: the cap holds no resource; erase writes the Unit tag.
+(def nb-env-close-t TIFn
+  (ti-fn "nb-env-close" 1 2
+    (t-seq (ti-const 1 0)
+      (ti-ret 1))))
+
 ; nb-ev-pop(st) -> 1 while the cgroup is populated, else 0. Seek the cgroup.events
 ; fd at state offset 16 to 0 and read it again, judging by the text and never by
 ; the wake (FD-125 §1, §2). Its first line is `populated N`, so byte 10 is the
@@ -3425,4 +3702,6 @@
     (cons nb-sys-mprotect-t (cons nb-arena-fail-t (cons nb-arena-commit-t (cons nb-arena-grow-t (cons nb-sys-close-t (cons nb-sys-fcntl-t
       (cons nb-sys-mmap-t (cons nb-sys-munmap-t
         (cons nb-sys-memfd-t (cons nb-sys-ftruncate-t
-          (cons nb-sys-lseek-t (cons nb-sys-write-t (cons nb-sys-read-t (cons nb-sys-open-ro-t (cons nb-sys-winsz-t (cons nb-sys-tcgets-t (cons nb-sys-tcsets-t (cons nb-sys-winszw-t (cons nb-read-key-t (cons nb-sys-setsid-t (cons nb-sys-dup2-t (cons nb-sys-tiocsctty-t (cons nb-sys-ptsno-t (cons nb-sys-ptunlock-t (cons nb-sys-open-rw-t (cons nb-sys-open-create-t (cons nb-spawn-in-pty-t (cons nb-signal-t (cons nb-sys-kill-t (cons nb-sys-mkdirat-t (cons nb-sys-rmdir-t (cons nb-sys-open-wo-t (cons nb-pollfd3-fill-t (cons nb-now-ms-t (cons nb-ev-pop-t (cons nb-rb-killall-t (cons nb-rb-fire-t (cons nb-rb-tmo-t (cons nb-rb-stream-t (cons nb-rb-events-t (cons nb-rb-loop-t (cons nb-rb-pipe-t (cons nb-rb-cappipes-t (cons nb-rb-closeall-t (cons nb-rb-own-t (cons nb-rb-cg-t (cons nb-rb-arm-t (cons nb-rb-parent-t (cons nb-run-bounded-t (cons nb-sys-getdents64-t (cons nb-sys-openat2-t (cons nb-sys-unlinkat-dir-t (cons nb-sys-pidfd-open-t (cons nb-sys-fstat-ino-t (cons nb-sys-fstatfs-type-t (cons nb-dec-go-t (cons nb-dec-at-t (cons nb-dirent-find-t (cons nb-cgw-scan-t (cons nb-cgw-class-t (cons nb-cgw-closefd-t (cons nb-cgw-close1-t (cons nb-cgw-drop-t (cons nb-cgw-done-t (cons nb-cgw-name-t (cons nb-cgw-pass-t (cons nb-cgw-down-t (cons nb-cgw-read-t (cons nb-cg-remove-t (cons nb-cg-kept-t (cons nb-wait-end-t nil))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+          (cons nb-sys-lseek-t (cons nb-sys-write-t (cons nb-sys-read-t (cons nb-sys-open-ro-t (cons nb-sys-winsz-t (cons nb-sys-tcgets-t (cons nb-sys-tcsets-t (cons nb-sys-winszw-t (cons nb-read-key-t (cons nb-sys-setsid-t (cons nb-sys-dup2-t (cons nb-sys-tiocsctty-t (cons nb-sys-ptsno-t (cons nb-sys-ptunlock-t (cons nb-sys-open-rw-t (cons nb-sys-open-create-t (cons nb-spawn-in-pty-t (cons nb-signal-t (cons nb-sys-kill-t (cons nb-sys-mkdirat-t (cons nb-sys-rmdir-t (cons nb-sys-open-wo-t (cons nb-pollfd3-fill-t (cons nb-now-ms-t (cons nb-ev-pop-t (cons nb-rb-killall-t (cons nb-rb-fire-t (cons nb-rb-tmo-t (cons nb-rb-stream-t (cons nb-rb-events-t (cons nb-rb-loop-t (cons nb-rb-pipe-t (cons nb-rb-cappipes-t (cons nb-rb-closeall-t (cons nb-rb-own-t (cons nb-rb-cg-t (cons nb-rb-arm-t (cons nb-rb-parent-t (cons nb-run-bounded-t (cons nb-sys-getdents64-t (cons nb-sys-openat2-t (cons nb-sys-unlinkat-dir-t (cons nb-sys-pidfd-open-t (cons nb-sys-fstat-ino-t (cons nb-sys-fstatfs-type-t (cons nb-dec-go-t (cons nb-dec-at-t (cons nb-dirent-find-t (cons nb-cgw-scan-t (cons nb-cgw-class-t (cons nb-cgw-closefd-t (cons nb-cgw-close1-t (cons nb-cgw-drop-t (cons nb-cgw-done-t (cons nb-cgw-name-t (cons nb-cgw-pass-t (cons nb-cgw-down-t (cons nb-cgw-read-t (cons nb-cg-remove-t (cons nb-cg-kept-t (cons nb-wait-end-t
+    (cons nb-time-mono-t (cons nb-sleep-ms-t (cons nb-poll2-t (cons nb-env-open-t (cons nb-env-view-t   ; E392
+    (cons nb-env-scan-t (cons nb-env-key-t (cons nb-env-len-t (cons nb-env-copy-t (cons nb-env-close-t nil))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))

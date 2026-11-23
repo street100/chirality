@@ -106,7 +106,7 @@
       (false (v-i64 0)))))))))))))))))
 
 ; ---- E259: a slot, little-endian at its width ----------------------------------
-(def slot-bytes (-> SlotW I64) (lam (w) (case w ((sw64) 8) ((sw16) 2))))
+(def slot-bytes (-> SlotW I64) (lam (w) (case w ((sw64) 8) ((sw16) 2) ((sw8) 1))))
 (declare le-read (-> Bytes I64 I64 I64))
 (def le-read (lam (b off k)
   (case (<=i k 0)

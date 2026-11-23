@@ -25,8 +25,8 @@
 ; dummy arg0, calls the batch entry (rip-relative), moves the i64 result to the
 ; exit status, and exit_group(231)s. `entry-off` is the entry fn's byte offset
 ; within the full code ONCE this stub is prepended; the `call` displacement is
-; `entry-off - 165` (the call instruction sits at stub offset 160, its next
-; instruction at 165). The single crossing (231) matches nb-sys-exit-group-t.
+; `entry-off - 178` (the call instruction sits at stub offset 173, its next
+; instruction at 178). The single crossing (231) matches nb-sys-exit-group-t.
 ;
 ; No pack-u8 exists in the pure bytes fragment; a single opcode byte is the low
 ; byte of a pack-u16 (Euclidean, LE). rel32/imm32 are pack-u32 (LE), matching
@@ -41,19 +41,25 @@
 ; (ET_EXEC's fixed load base makes `mov [moffs64], rax` addressing available)
 ; before calling main: heapptr=base, heapbase=base, heapend=base+init-commit,
 ; heapreserve=base+reserve-bytes. Both syscalls are checked; on failure it writes
-; "can't allocate arena\n" to fd 2 and exit_group(1)s. 231 bytes; it MIRRORED
+; "can't allocate arena\n" to fd 2 and exit_group(1)s. 244 bytes; it MIRRORED
 ; native.py `_entry_stub` byte-for-byte at 224 until E266 put its first
 ; instruction in front. Crossings: mmap (9), mprotect (10), write (1),
 ; exit_group (231).
-; E266: the first instruction reserves the entry's tail area, `sub rsp,
+; E392: the first 13 bytes store the kernel's initial stack pointer into the
+; startsp cell, `mov rax, rsp` (48 89 e0) and `mov [moffs64], rax` (48 a3 and
+; the cell's absolute address), so nb-start-sp can hand a program the argc,
+; argv and envp vector the kernel put there. They precede the reservation
+; because at e_entry the kernel's rsp points at argc; after `sub rsp` it no
+; longer does.
+; E266: the next instruction reserves the entry's tail area, `sub rsp,
 ; frame(area)` (7 B, present in every stub, 0 for an entry of area 0), so a tail
 ; call the entry makes past the argument registers stores into reserved words.
-; It sits at offset 0 so every displacement inside the stub stays: the two
-; failure jumps (eb 78 at 52, eb 44 at 104) still land on the failure tail, now
-; at 174. Nothing pushes or reads rsp after it and frame rounds to 16, so rsp
-; stays aligned at the call and no add follows.
+; Everything after it keeps its distance to everything else: the two failure
+; jumps (eb 78 at 65, eb 44 at 117) still land on the failure tail, now at 187.
+; Nothing pushes or reads rsp after it and frame rounds to 16, so rsp stays
+; aligned at the call and no add follows.
 ; `entry-off` = stub-len + entry code offset; the `call` next instruction sits at
-; stub offset 165, so rel32 = entry-off - 165. The `48 a3` moffs64 store writes
+; stub offset 178, so rel32 = entry-off - 178. The `48 a3` moffs64 store writes
 ; RAX only, so every base+K sum is built in rax first (mov rax,rdi; movabs rsi,K;
 ; add rax,rsi). reserve-bytes/init-commit MUST equal native.py RESERVE_BYTES /
 ; INIT_COMMIT (they are cross-checked by the byte-identity test).
@@ -67,8 +73,11 @@
   (bcat (b1 99) (bcat (b1 97) (bcat (b1 116) (bcat (b1 101) (bcat (b1 32)
   (bcat (b1 97) (bcat (b1 114) (bcat (b1 101) (bcat (b1 110) (bcat (b1 97)
         (b1 10)))))))))))))))))))))) ; 20 bcat + def
-(def entry-stub-v2 (-> I64 I64 I64 I64 I64 I64 Bytes)
-  (lam (area entry-off heapptr-abs heapbase-abs heapend-abs heapreserve-abs)
+(def entry-stub-v2 (-> I64 I64 I64 I64 I64 I64 I64 Bytes)
+  (lam (area entry-off heapptr-abs heapbase-abs heapend-abs heapreserve-abs startsp-abs)
+    (bcat (bc3 (b1 72) (b1 137) (b1 224))      ; 48 89 e0 mov rax, rsp (E392: the kernel's rsp, at argc)
+    (bcat (pack-u16 41800)                     ; 48 a3    mov [moffs64], rax
+    (bcat (pack-u64 startsp-abs)               ; &startsp <- the initial stack pointer
     (bcat (x-sub-rsp (frame area))             ; 48 81 ec sub rsp, imm32 (E266: the entry's tail area)
     (bcat (byte1 184)                          ; b8       mov eax, imm32
     (bcat (pack-u32 9)                         ; 9 = mmap
@@ -115,7 +124,7 @@
     (bcat (pack-u64 heapreserve-abs)           ; &heapreserve <- base+reserve-bytes
     (bcat (pack-u16 65329)                     ; 31 ff    xor edi, edi (dummy arg0 = 0)
     (bcat (byte1 232)                          ; e8       call <entry>
-    (bcat (pack-u32 (- entry-off 165))         ; rel32 (LE) = entry-off - 165
+    (bcat (pack-u32 (- entry-off 178))         ; rel32 (LE) = entry-off - 178
     (bcat (pack-u16 51081)                     ; 89 c7    mov edi, eax (result -> status)
     (bcat (byte1 184)                          ; b8       mov eax, imm32
     (bcat (pack-u32 231)                       ; 231 (exit_group)
@@ -134,7 +143,7 @@
     (bcat (byte1 191)                          ; bf       mov edi, imm32
     (bcat (pack-u32 1)                         ; 1
     (bcat (pack-u16 1295)                      ; 0f 05    exit_group syscall
-          arena-fail-msg)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+          arena-fail-msg))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
 
 ; ---- reify a list of neutral NFns into tal-ir TFns ----------------------------
 (declare reify-all (-> (List NFn) (List TIFn)))
@@ -146,21 +155,25 @@
 ; WITHIN `code` (from the emit offsets). Prepend the 16-byte stub (so the entry
 ; fn sits at 16 + its offset), then wrap in elf-file. Pure `->`.
 ; the entry stub's byte length (native.py _ENTRY_STUB_LEN was 224, before E266's
-; 7-byte reservation).
-(def entry-stub-len I64 231)
+; 7-byte reservation and E392's 13-byte start-cell store).
+(def entry-stub-len I64 244)
 
 ; A cell's absolute vaddr = load-base + code-off + stub-len + its code offset
 ; (load-base/code-off imported from elf). heapptr/heapend offsets come from the
 ; emit `offs` list (x-fin emits both labels once per program).
+; `startsp-off` is the start cell's offset (E392), which the stub's first store
+; fills with the kernel's initial stack pointer; only here is its absolute
+; address known.
 ; `area` is the entry's tail area in words (E266), the stub's reservation.
-(def assemble-elf (-> Bytes I64 I64 I64 I64 I64 I64 Bytes)
-  (lam (code entry-code-off heapptr-off heapbase-off heapend-off heapreserve-off area)
+(def assemble-elf (-> Bytes I64 I64 I64 I64 I64 I64 I64 Bytes)
+  (lam (code entry-code-off heapptr-off heapbase-off heapend-off heapreserve-off startsp-off area)
     (elf-file
       (bcat (entry-stub-v2 area (+ entry-stub-len entry-code-off)
                         (+ (+ load-base code-off) (+ entry-stub-len heapptr-off))
                         (+ (+ load-base code-off) (+ entry-stub-len heapbase-off))
                         (+ (+ load-base code-off) (+ entry-stub-len heapend-off))
-                        (+ (+ load-base code-off) (+ entry-stub-len heapreserve-off)))
+                        (+ (+ load-base code-off) (+ entry-stub-len heapreserve-off))
+                        (+ (+ load-base code-off) (+ entry-stub-len startsp-off)))
             code))))
 
 ; ---- the offsets lookup (emit's asm-ok carries (List (Pair Str I64))) ----------
@@ -490,7 +503,10 @@
                       ((some he)
                         (case (offs-lookup offs "heapreserve")
                           (none    (elf-err "no heapreserve cell in emitted offsets"))
-                          ((some hr) (elf-ok (assemble-elf code off hp hb he hr (area-of am entry))))))))))))))))))))))))))))))))
+                          ((some hr)
+                            (case (offs-lookup offs "startsp")
+                              (none    (elf-err "no startsp cell in emitted offsets"))
+                              ((some ss) (elf-ok (assemble-elf code off hp hb he hr ss (area-of am entry))))))))))))))))))))))))))))))))))
 
 ; the manifest-free face: a caller with no Sig in hand (the legacy 3-RT shuttle,
 ; and any embedder that only has NFns) emits under H7 alone -- no profile to

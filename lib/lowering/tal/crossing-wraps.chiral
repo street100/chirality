@@ -68,7 +68,13 @@
   (cons (pair "wait"           "nb-wait")        ; E33-A2: native reap decode
   (cons (pair "signal"         "nb-signal")      ; signal(2): set signal disposition
   (cons (pair "heap-allocated" "nb-heap-allocated") ; the arena cursor, read out (x64 x-fin)
-    nil)))))))))))))))))))))))))))))))))))))))))))))))))
+  (cons (pair "time-mono"      "nb-time-mono")   ; E392  clock_gettime(CLOCK_MONOTONIC) in ms -> TimeR
+  (cons (pair "sleep-ms"       "nb-sleep-ms")    ; E392  nanosleep, interrupted and failed arms -> SleepR
+  (cons (pair "poll2"          "nb-poll2")       ; E392  poll over two Socks -> Poll2R, poll2-err with both caps
+  (cons (pair "env-open"       "nb-env-open")    ; E392  envp from the initial stack (nb-start-sp)
+  (cons (pair "env-view"       "nb-env-view")    ; E392  the first exact key=value, copied -> EnvR
+  (cons (pair "env-close"      "nb-env-close")   ; E392  the cap holds no resource
+    nil)))))))))))))))))))))))))))))))))))))))))))))))))))))))
 
 (declare cw-lookup (-> (List (Pair Str Str)) Str (Maybe Str)))
 (def cw-lookup (lam (t op)

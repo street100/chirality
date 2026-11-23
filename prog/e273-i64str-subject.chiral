@@ -55,4 +55,4 @@
       ((asm-ok code offs)
         (do (put (bytes->str (assemble-elf code (e273s-off (offs-lookup offs "e273s-entry")) (e273s-off (offs-lookup offs "heapptr"))
               (e273s-off (offs-lookup offs "heapbase")) (e273s-off (offs-lookup offs "heapend")) (e273s-off (offs-lookup offs "heapreserve"))
-              (area-of (tail-areas image) "e273s-entry")))) 0))))))
+              (e273s-off (offs-lookup offs "startsp")) (area-of (tail-areas image) "e273s-entry")))) 0))))))

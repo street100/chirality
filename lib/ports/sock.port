@@ -28,7 +28,9 @@
   (recv-closed (1 sock Sock))
   (recv-err (msg Str)))
 
-(data Poll2R () (poll2-r (idx I64) (1 a Sock) (1 b Sock)))
+(data Poll2R ()
+  (poll2-r (idx I64) (1 a Sock) (1 b Sock))
+  (poll2-err (errno I64) (1 a Sock) (1 b Sock)))   ; poll failed; both caps come back
 ; accept (E338): acc-r threads the listener and the new connection; acc-err
 ; hands the listener back with the message, still listening.
 (data AccR ()

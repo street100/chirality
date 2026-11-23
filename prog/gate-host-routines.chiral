@@ -1,0 +1,401 @@
+; gate-host-routines.chiral -- E392's native judge, suite Phase 191
+; (docs/elements/specs/E392-every-extern-tree-calls-on-SPEC.md §3 step 5, §4). A
+; raw entry module (records/author-calls.md:698), its entry
+; `gate-host-routines-main`, built by tools/test/judge.sh's `judge_build` with
+; the promoted binary and run last by tools/test/host-routines.sh, which hands it
+; its inputs on stdin as lines:
+;
+;   chirality <path>            bin/chirality, the front door each fixture is
+;                               built through
+;   compiler <path>             the compiler under test. A child of gj-run starts
+;                               with an empty environment, so the judge hands it
+;                               to the front door as CHIRALITY_COMPILE itself
+;   scratch <dir>               where the judge writes the fixtures' ELFs
+;   fixture POLL|ENV <path>     tools/test/samples/e392_poll2.prog, e392_env.prog
+;   subject base <elf>          prog/e392-host-subject.chiral built over lib/
+;   mut <name> <base-src> <mut-src> <elf>   one per subject mutant: the subject
+;                               built over a scratch lib/ holding its edit
+;   x1 <path>                   the compiler before E392, read from git
+;   mode full                   run the mutant rows
+;
+; Every ELF runs twice: run A is `/usr/bin/env E392K=val E392A=B=C <elf>`, run B
+; is gj-run's, with no environment. The subject's lines are §4's; a row reads its
+; line by the label and the fields after it.
+;
+; The rows, 16:
+;
+;   S1  T1, T2: tag 0, c 7, 0 <= ms1 <= ms2 < 10^12
+;   S2  SL: tag 0, c 9, 10 <= elapsed < 1000
+;   S3  SN: tag 2 (sleep-err), errno 22, c 9
+;   S4  run A, EV1: tag 0, value val, same 1
+;   S5  run A, EV2 (key E392): tag 1
+;   S6  run A, EV3 (key E392A=B): tag 1
+;   S7  run A, EV4 (key NOPE): tag 1; run B, EV1: tag 1
+;   S8  P0: tag 0, idx -1, same 1
+;   S9  PA: tag 0, idx 0; PB: tag 0, idx 1
+;   S10 PE: tag 1 (poll2-err), errno 22, same 1; run A exit 0
+;   S11 SI: sa, um, it 0; tag 1 (interrupted), t 9, 100 <= ms < 1000
+;   S12 TE: nnp, sc 0; tag 1 (time-err), errno 22, c 7
+;   S13 SB: get 44, bytes 0 44 0
+;   F1  e392_poll2 built by the compiler under test: stdout t -1, a 0, b 1; exit 42
+;   F2  e392_env under run A: stdout val; exit 42
+;   F3  e392_env under run B: stdout none; exit 42
+;
+;   M0  the nineteen subject mutants are handed in, in the table's order
+;   MT1 ... MR4  each mutant's red set over S1-S13 against its pinned set (§4).
+;       A mutant is read only when the base subject is green
+;   X1  the compiler before E392 builds the two fixtures: red on F1, F2, F3
+;
+; The judge imports the floor it runs on and the preludes, and nothing of what it
+; judges: the fixtures and the subjects are built by others. It declares no
+; extern and no porttype.
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+
+; ---- inputs ----------------------------------------------------------------
+
+(def hr-get (-> Str (List Str) Str)
+  (lam (key ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (str-sub l (+ (str-len key) 1) (str-len l)))
+          (false (hr-get key r)))))))
+(def hr-all (-> Str (List Str) (List Str))
+  (lam (key ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (cons (str-sub l (+ (str-len key) 1) (str-len l)) (hr-all key r)))
+          (false (hr-all key r)))))))
+(def hr-nth (-> I64 (List Str) Str)
+  (lam (k ls) (case ls (nil "") ((cons h t) (case (=i k 0) (true h) (false (hr-nth (- k 1) t)))))))
+(def hr-len (-> (List Str) I64)
+  (lam (ls) (case ls (nil 0) ((cons h t) (+ 1 (hr-len t))))))
+(def hr-read (=> Str Bytes)
+  (lam (p)
+    (case (=i (str-len p) 0)
+      (true (str->bytes ""))
+      (false (case (gj-read-path p) ((gj-read-ok b) b) ((gj-read-err q n) (str->bytes "")))))))
+(def hr-c3 (-> Str Str Str Str) (lam (a b c) (str-cat a (str-cat b c))))
+(def hr-join (-> Str Str Str)
+  (lam (a b) (case (=i (str-len b) 0) (true a) (false (hr-c3 a " " b)))))
+
+; ---- runs ------------------------------------------------------------------
+
+(def hr-deadline Deadline (dl-ms 60000))
+(def hr-cc-deadline Deadline (dl-ms 300000))
+
+; a run, as how it ended and what it wrote to stdout
+(data HrOut () (hr-out (seen Str) (out Str)))
+(def hr-outcome (-> GjRunR HrOut)
+  (lam (r)
+    (case r
+      ((gj-ran x o e) (hr-out (gj-run-show r) (gj-obs-text o)))
+      ((gj-signaled s o e) (hr-out (gj-run-show r) (bytes->str o)))
+      ((gj-timed-out o e) (hr-out (gj-run-show r) (bytes->str o)))
+      (_ (hr-out (gj-run-show r) "")))))
+(def hr-run-a (=> Str HrOut)
+  (lam (p) (hr-outcome (gj-run-argv (cons "/usr/bin/env" (cons "E392K=val" (cons "E392A=B=C" (cons p nil)))) hr-deadline gr-none))))
+(def hr-run-b (=> Str HrOut) (lam (p) (hr-outcome (gj-run p hr-deadline gr-none))))
+(def hr-seen (-> HrOut Str) (lam (o) (case o ((hr-out s t) s))))
+(def hr-text (-> HrOut Str) (lam (o) (case o ((hr-out s t) t))))
+
+; `CHIRALITY_COMPILE=CC chirality compile SRC -o OUT`, the paths handed to the shell as arguments
+(def hr-compile (=> Str Str Str Str GjRunR)
+  (lam (bin cc src out)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "CHIRALITY_COMPILE=\"$3\" exec \"$0\" compile \"$1\" -o \"$2\" >/dev/null" (cons bin (cons src (cons out (cons cc nil)))))))
+      hr-cc-deadline gr-none)))
+; a fixture built; "" when it built, else why not
+(def hr-build (=> Str Str Str Str Str)
+  (lam (bin cc src out)
+    (case (=i (blen (str->bytes cc)) 0)
+      (true "no compiler")
+      (false
+        (let (b (hr-compile bin cc src out))
+          (case b
+            ((gj-ran x o e)
+              (case x
+                ((ob-exit code) (case (=i code 0) (true "") (false (str-cat "did not build: " (gj-obs-text e)))))
+                (_ (str-cat "did not build: " (gj-run-show b)))))
+            (_ (str-cat "did not build: " (gj-run-show b)))))))))
+
+; ---- a subject line ----------------------------------------------------------
+
+; the fields after `label ` on the first line that starts with it; nil when none does
+(declare hr-line-in (-> Str (List Str) (List Str)))
+(def hr-line-in
+  (lam (label ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with (str-cat label " ") l)
+          (true (str-split " " (str-sub l (+ (str-len label) 1) (str-len l))))
+          (false (hr-line-in label r)))))))
+(def hr-fs (-> Str HrOut (List Str)) (lam (label o) (hr-line-in label (str-split "\n" (hr-text o)))))
+(def hr-is (-> (List Str) I64 Str Bool) (lam (fs i w) (str-eq (hr-nth i fs) w)))
+(def hr-num (-> (List Str) I64 I64) (lam (fs i) (str->i64 (hr-nth i fs))))
+; lo <= field i < hi, the field present
+(def hr-in (-> (List Str) I64 I64 I64 Bool)
+  (lam (fs i lo hi)
+    (and (<i 0 (str-len (hr-nth i fs))) (and (<=i lo (hr-num fs i)) (<i (hr-num fs i) hi)))))
+(declare hr-unwords (-> (List Str) Str))
+(def hr-unwords (lam (fs) (case fs (nil "") ((cons h t) (hr-join h (hr-unwords t))))))
+(def hr-show (-> Str HrOut Str)
+  (lam (label o)
+    (let (fs (hr-fs label o))
+      (case fs (nil (str-cat label " absent")) ((cons h t) (hr-c3 label " " (hr-unwords fs)))))))
+; why a row is red, "" when it is green
+(def hr-why (-> Bool Str Str) (lam (ok seen) (case ok (true "") (false (str-cat "read " seen)))))
+
+; ---- the subject rows ----------------------------------------------------------
+
+(data HrRow () (hr-row (label Str) (title Str) (why Str)))
+
+(def hr-s1 (-> HrOut HrRow)
+  (lam (a)
+    (let (t1 (hr-fs "T1" a))
+      (let (t2 (hr-fs "T2" a))
+        (hr-row "S1" "time-mono twice: tag 0, the cap back, 0 <= ms1 <= ms2 < 10^12"
+          (hr-why (and (and (and (hr-is t1 0 "0") (hr-is t1 2 "7")) (and (hr-is t2 0 "0") (hr-is t2 2 "7")))
+                       (and (hr-in t1 1 0 1000000000000) (and (hr-in t2 1 0 1000000000000) (<=i (hr-num t1 1) (hr-num t2 1)))))
+            (hr-c3 (hr-show "T1" a) ", " (hr-show "T2" a))))))))
+(def hr-s2 (-> HrOut HrRow)
+  (lam (a)
+    (let (f (hr-fs "SL" a))
+      (hr-row "S2" "sleep-ms 10: slept, the cap back, 10 <= elapsed < 1000 by time-mono"
+        (hr-why (and (and (hr-is f 0 "0") (hr-is f 1 "9")) (hr-in f 2 10 1000)) (hr-show "SL" a))))))
+(def hr-s3 (-> HrOut HrRow)
+  (lam (a)
+    (let (f (hr-fs "SN" a))
+      (hr-row "S3" "sleep-ms -1: sleep-err 22, the cap back"
+        (hr-why (and (and (hr-is f 0 "2") (hr-is f 1 "22")) (hr-is f 2 "9")) (hr-show "SN" a))))))
+(def hr-s4 (-> HrOut HrRow)
+  (lam (a)
+    (let (f (hr-fs "EV1" a))
+      (hr-row "S4" "run A, env-view E392K: env-r val, the cap back"
+        (hr-why (and (and (hr-is f 0 "0") (hr-is f 1 "val")) (hr-is f 2 "1")) (hr-show "EV1" a))))))
+(def hr-none (-> Str Str Str HrOut HrRow)
+  (lam (id title label a)
+    (let (f (hr-fs label a))
+      (hr-row id title (hr-why (hr-is f 0 "1") (hr-show label a))))))
+(def hr-s7 (-> HrOut HrOut HrRow)
+  (lam (a b)
+    (let (f (hr-fs "EV4" a))
+      (let (g (hr-fs "EV1" b))
+        (hr-row "S7" "run A, env-view NOPE, and run B, env-view E392K with no environment: env-none"
+          (hr-why (and (hr-is f 0 "1") (hr-is g 0 "1")) (hr-c3 (hr-show "EV4" a) ", run B " (hr-show "EV1" b))))))))
+(def hr-s8 (-> HrOut HrRow)
+  (lam (a)
+    (let (f (hr-fs "P0" a))
+      (hr-row "S8" "poll2 with nothing written, timeout 0: poll2-r idx -1, both caps back"
+        (hr-why (and (and (hr-is f 0 "0") (hr-is f 1 "-1")) (hr-is f 2 "1")) (hr-show "P0" a))))))
+(def hr-s9 (-> HrOut HrRow)
+  (lam (a)
+    (let (f (hr-fs "PA" a))
+      (let (g (hr-fs "PB" a))
+        (hr-row "S9" "poll2 after a byte on b: idx 0; after a byte on a: idx 1"
+          (hr-why (and (and (hr-is f 0 "0") (hr-is f 1 "0")) (and (hr-is g 0 "0") (hr-is g 1 "1")))
+            (hr-c3 (hr-show "PA" a) ", " (hr-show "PB" a))))))))
+(def hr-s10 (-> HrOut HrRow)
+  (lam (a)
+    (let (f (hr-fs "PE" a))
+      (hr-row "S10" "poll2 past RLIMIT_NOFILE: poll2-err 22, both caps back; the run exits 0"
+        (hr-why (and (and (hr-is f 0 "1") (hr-is f 1 "22")) (and (hr-is f 2 "1") (str-eq (hr-seen a) "ran, exit 0")))
+          (hr-c3 (hr-show "PE" a) ", " (hr-seen a)))))))
+(def hr-s11 (-> HrOut HrRow)
+  (lam (a)
+    (let (f (hr-fs "SI" a))
+      (hr-row "S11" "sleep-ms 1000 cut by a 200 ms SIGALRM: interrupted, 100 <= remaining < 1000, the cap back"
+        (hr-why (and (and (and (hr-is f 0 "0") (hr-is f 1 "0")) (and (hr-is f 2 "0") (hr-is f 3 "1")))
+                     (and (hr-in f 4 100 1000) (hr-is f 5 "9")))
+          (hr-show "SI" a))))))
+(def hr-s12 (-> HrOut HrRow)
+  (lam (a)
+    (let (f (hr-fs "TE" a))
+      (hr-row "S12" "time-mono under a seccomp filter failing clock_gettime with 22: time-err 22, the cap back"
+        (hr-why (and (and (and (hr-is f 0 "0") (hr-is f 1 "0")) (and (hr-is f 2 "1") (hr-is f 3 "22"))) (hr-is f 4 "7"))
+          (hr-show "TE" a))))))
+(def hr-s13 (-> HrOut HrRow)
+  (lam (a)
+    (let (f (hr-fs "SB" a))
+      (hr-row "S13" "ti-sput sw8 of 300 at index 1 stores the byte 44 there alone; ti-sget sw8 reads it"
+        (hr-why (and (and (hr-is f 0 "44") (hr-is f 1 "0")) (and (hr-is f 2 "44") (hr-is f 3 "0"))) (hr-show "SB" a))))))
+
+(def hr-srows (-> HrOut HrOut (List HrRow))
+  (lam (a b)
+    (cons (hr-s1 a) (cons (hr-s2 a) (cons (hr-s3 a) (cons (hr-s4 a)
+    (cons (hr-none "S5" "run A, env-view E392: a prefix of E392K is not its name, env-none" "EV2" a)
+    (cons (hr-none "S6" "run A, env-view E392A=B: a key holding = matches nothing, env-none" "EV3" a)
+    (cons (hr-s7 a b) (cons (hr-s8 a) (cons (hr-s9 a) (cons (hr-s10 a) (cons (hr-s11 a) (cons (hr-s12 a) (cons (hr-s13 a)
+      (the (List HrRow) nil))))))))))))))))
+
+; ---- the fixture rows ------------------------------------------------------------
+
+(def hr-flat (-> Str Str) (lam (s) (str-replace s "\n" "|")))
+(def hr-ends (-> Str HrOut Str Str)
+  (lam (built o want)
+    (case (=i (str-len built) 0)
+      (false built)
+      (true
+        (let (got (hr-c3 (hr-seen o) ", stdout " (hr-flat (hr-text o))))
+          (let (w (hr-c3 "ran, exit 42" ", stdout " (hr-flat want)))
+            (case (str-eq got w) (true "") (false (hr-c3 got ", want " w)))))))))
+(def hr-frows (=> Str Str Str Str Str Str (List HrRow))
+  (lam (bin cc scr tag poll env)
+    (let (pe (hr-c3 scr "/" (str-cat tag ".poll.elf")))
+      (let (ee (hr-c3 scr "/" (str-cat tag ".env.elf")))
+        (let (pb (hr-build bin cc poll pe))
+          (let (eb (hr-build bin cc env ee))
+            (cons (hr-row "F1" "e392_poll2: poll2 through the compiler, t -1, a 0, b 1, exit 42"
+                    (hr-ends pb (case (=i (str-len pb) 0) (true (hr-run-b pe)) (false (hr-out "" ""))) "t -1\na 0\nb 1\n"))
+            (cons (hr-row "F2" "e392_env under run A: val, exit 42"
+                    (hr-ends eb (case (=i (str-len eb) 0) (true (hr-run-a ee)) (false (hr-out "" ""))) "val\n"))
+            (cons (hr-row "F3" "e392_env under run B, no environment: none, exit 42"
+                    (hr-ends eb (case (=i (str-len eb) 0) (true (hr-run-b ee)) (false (hr-out "" ""))) "none\n"))
+              (the (List HrRow) nil))))))))))
+
+; ---- printing, red sets ----------------------------------------------------------
+
+(declare hr-print (=> GjCount (List HrRow) GjCount))
+(def hr-print
+  (lam (c rs)
+    (case rs
+      (nil c)
+      ((cons r q)
+        (case r
+          ((hr-row l t w)
+            (case (=i (str-len w) 0)
+              (true (hr-print (gj-ok c (hr-c3 l " " t)) q))
+              (false (hr-print (gj-fail c (hr-c3 l " " t) w) q)))))))))
+(declare hr-reds (-> (List HrRow) Str))
+(def hr-reds
+  (lam (rs)
+    (case rs
+      (nil "")
+      ((cons r q)
+        (case r
+          ((hr-row l t w)
+            (case (=i (str-len w) 0) (true (hr-reds q)) (false (hr-c3 l " " (hr-reds q))))))))))
+(declare hr-green (-> (List HrRow) Bool))
+(def hr-green (lam (rs) (=i (str-len (hr-reds rs)) 0)))
+
+; ---- the mutants -----------------------------------------------------------------
+; each pinned on its whole red set, §4's column
+(def hr-pinned (-> Str Str)
+  (lam (m)
+    (cond ((str-eq m "MT1") "S1 ")
+          ((str-eq m "MT2") "S2 ")
+          ((str-eq m "MS1") "S2 ")
+          ((str-eq m "MS2") "S3 ")
+          ((str-eq m "MS3") "S11 ")
+          ((str-eq m "MS4") "S11 ")
+          ((str-eq m "MT3") "S12 ")
+          ((str-eq m "MP1") "S9 ")
+          ((str-eq m "MP2") "S10 ")
+          ((str-eq m "MP3") "S8 ")
+          ((str-eq m "ME1") "S4 S5 S6 S7 S8 S9 S10 ")
+          ((str-eq m "ME2") "S4 ")
+          ((str-eq m "ME3") "S5 ")
+          ((str-eq m "ME4") "S6 ")
+          ((str-eq m "ME5") "S5 S6 S7 ")
+          ((str-eq m "MR1") "S4 ")
+          ((str-eq m "MR2") "S4 S5 S6 S7 S8 S9 S10 ")
+          ((str-eq m "MR3") "S13 ")
+          ((str-eq m "MR4") "S13 ")
+          (else "?"))))
+(def hr-what (-> Str Str)
+  (lam (m)
+    (cond ((str-eq m "MT1") "nb-time-mono's clock id 1 to 0, CLOCK_REALTIME")
+          ((str-eq m "MT2") "nb-time-mono divides nanoseconds by 1000")
+          ((str-eq m "MS1") "nb-sleep-ms requests 0 nanoseconds")
+          ((str-eq m "MS2") "nb-sleep-ms builds its error at tag 0")
+          ((str-eq m "MS3") "nb-sleep-ms tests r = -5 for the interruption")
+          ((str-eq m "MS4") "nb-sleep-ms's interrupted arm reads the request cell for the remainder")
+          ((str-eq m "MT3") "nb-time-mono tests r < -100 for the error")
+          ((str-eq m "MP1") "nb-poll2 reads bytes 14 and 15, entry 1's revents")
+          ((str-eq m "MP2") "nb-poll2 tests r < -100 for the error")
+          ((str-eq m "MP3") "nb-poll2's timeout arm builds idx 0")
+          ((str-eq m "ME1") "the stub's 48 89 e0 becomes 48 31 c0: the start cell holds 0")
+          ((str-eq m "ME2") "nb-env-open adds argc + 1")
+          ((str-eq m "ME3") "nb-env-key answers j + 1 at the key's end without testing for =")
+          ((str-eq m "ME4") "nb-env-key drops the key-byte test for =")
+          ((str-eq m "ME5") "nb-env-scan's end arm builds env-r of an empty cell")
+          ((str-eq m "MR1") "x-rload-byte becomes x-rload-word's bytes")
+          ((str-eq m "MR2") "assemble-elf passes heapptr's address as the start cell's")
+          ((str-eq m "MR3") "x-sstore-byte becomes x-sstore-half's bytes")
+          ((str-eq m "MR4") "x-sload-byte becomes x-sload-half's bytes")
+          (else "unlisted"))))
+(def hr-mut-names Str "MT1 MT2 MS1 MS2 MS3 MS4 MT3 MP1 MP2 MP3 ME1 ME2 ME3 ME4 ME5 MR1 MR2 MR3 MR4 ")
+
+(def hr-mut (=> GjCount Bool Str GjCount)
+  (lam (c green m)
+    (let (w (str-split " " m))
+      (let (l (hr-nth 0 w))
+        (let (label (hr-c3 l " " (hr-what l)))
+          (let (base (hr-read (hr-nth 1 w)))
+            (let (mut (hr-read (hr-nth 2 w)))
+              (case (or (or (=i (blen base) 0) (=i (blen mut) 0)) (bytes=? base mut))
+                (true (gj-fail c label "the mutant source is empty or equal to the base"))
+                (false
+                  (case green
+                    (false (gj-fail c label "the base subject is red, so no mutant is read"))
+                    (true
+                      (let (elf (hr-nth 3 w))
+                        (let (reds (hr-reds (hr-srows (hr-run-a elf) (hr-run-b elf))))
+                          (case (str-eq reds (hr-pinned l))
+                            (true (gj-ok c (hr-c3 label ": RUN, red set [" (str-cat reds "]"))))
+                            (false (gj-fail c label (hr-c3 "red set [" reds (hr-c3 "], pinned [" (hr-pinned l) "]"))))))))))))))))))
+(declare hr-muts (=> GjCount Bool (List Str) GjCount))
+(def hr-muts (lam (c g ms) (case ms (nil c) ((cons m r) (hr-muts (hr-mut c g m) g r)))))
+(declare hr-labels (-> (List Str) Str))
+(def hr-labels (lam (ms) (case ms (nil "") ((cons m r) (hr-c3 (hr-nth 0 (str-split " " m)) " " (hr-labels r))))))
+
+(def hr-x1 (=> GjCount Str Str Str Str Str GjCount)
+  (lam (c bin x1 scr poll env)
+    (let (label "X1 the compiler before E392 builds the fixtures: no ELF exits 42")
+      (case (=i (blen (hr-read x1)) 0)
+        (true (gj-fail c label "no pre-change compiler was read from git"))
+        (false
+          (let (reds (hr-reds (hr-frows bin x1 scr "x1" poll env)))
+            (case (str-eq reds "F1 F2 F3 ")
+              (true (gj-ok c (hr-c3 label ": RUN, red set [" (str-cat reds "]"))))
+              (false (gj-fail c label (hr-c3 "red set [" reds "], pinned [F1 F2 F3 ]"))))))))))
+
+; ---- entry -----------------------------------------------------------------
+
+(def hr-fx-of (-> Str (List Str) Str)
+  (lam (tag fs) (case fs (nil "") ((cons f r) (case (str-starts-with (str-cat tag " ") f) (true (str-sub f (+ (str-len tag) 1) (str-len f))) (false (hr-fx-of tag r)))))))
+
+(def gate-host-routines-main (=> I64 I64)
+  (lam (n)
+    (let (ls (gj-stdin-lines unit))
+      (let (bin (hr-get "chirality" ls))
+        (let (cc (hr-get "compiler" ls))
+          (let (scr (hr-get "scratch" ls))
+            (let (fs (hr-all "fixture" ls))
+              (let (poll (hr-fx-of "POLL" fs))
+                (let (env (hr-fx-of "ENV" fs))
+                  (let (sb (hr-get "subject base" ls))
+                    (let (srows (hr-srows (hr-run-a sb) (hr-run-b sb)))
+                      (let (green (hr-green srows))
+                        (let (c1 (hr-print gj-zero srows))
+                          (let (c2 (hr-print c1 (hr-frows bin cc scr "base" poll env)))
+                            (case (str-eq (hr-get "mode" ls) "full")
+                              (false (gj-tally "host-routines" c2))
+                              (true
+                                (let (ms (hr-all "mut" ls))
+                                  (let (c3 (case (str-eq (hr-labels ms) hr-mut-names)
+                                             (true (gj-ok c2 "M0 the nineteen subject mutants are handed in, in the table's order"))
+                                             (false (gj-fail c2 "M0 the nineteen subject mutants are handed in, in the table's order"
+                                                      (hr-c3 "got [" (hr-labels ms) (hr-c3 "], want [" hr-mut-names "]"))))))
+                                    (let (c4 (hr-muts c3 green ms))
+                                      (gj-tally "host-routines" (hr-x1 c4 bin (hr-get "x1" ls) scr poll env)))))))))))))))))))))

@@ -1,9 +1,9 @@
 ; e277-p1.chiral -- the body of tools/test/samples/e277/p1_chain.chiral, moved out by E315 step a6:
-; `f` and `g` call the extern k, which has no lowering, so it lowers under no use and leaves the root's
-; own extent. The dependent-seat judgment still runs on it at load, through the
-; root's import. No compile-main, no (module ...) form.
+; `f` and `g` call the def k (E392: it was an extern with no lowering), so the root lowers whole. The
+; dependent-seat judgment still runs on the chain at load, through the root's import. No
+; compile-main, no (module ...) form.
 (import "prelude/prelude")
 (data Tok ((n I64)) (tok))
-(extern k (-> (w n I64) (Tok n) I64))
+(def k (-> (w n I64) (Tok n) I64) (lam (n t) n))
 (def f (-> I64 I64) (lam (x) (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k 0 tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok)))
 (def g (=> I64 I64) (lam (x) (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k 0 tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok)))

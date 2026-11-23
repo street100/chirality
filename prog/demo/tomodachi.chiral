@@ -92,7 +92,9 @@
                       ((recv-r chunk ni3)
                         (case (on-ni-lines wl2 pl (str-cat nbuf (bytes->str chunk)) m)
                           ((nlr wl3 pl2 nbuf2 m2)
-                            (loop (the St (st wl3 ni3 pl2 wbuf nbuf2 m2 ims)))))))))))))))))
+                            (loop (the St (st wl3 ni3 pl2 wbuf nbuf2 m2 ims))))))))))))
+          ((poll2-err e wl2 ni2)     ; poll failed; both caps come back
+            (die wl2 ni2 pl "tomodachi: poll failed" 1)))))))
 
 ; connect to niri and finish bring-up (shared tail of init's two idle-ms arms)
 (def init-conn (=> (1 wl Sock) (1 pl (Pool 16384)) Bytes Str I64 St)
