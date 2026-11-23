@@ -3,7 +3,7 @@ element: E207
 slug: domain-separator
 title: "**The use label: every input to the sponge and the duplex opens with a label from a closed set, SHAKE256's suffix left as published**"
 design: arcs/parts/crypto-primitives-K23.md
-status: audited
+status: draft
 updated: 2026-11-22
 ---
 
@@ -19,10 +19,10 @@ updated: 2026-11-22
   entry kind, `DigestUse`, `DeriveUse` and `DuplexUse`, and an encoder and a
   length function for each, so every label the tree uses has one byte string,
   `T || left_encode(L) || F`, that no other label's string equals or begins, and
-  a gate at phase 40 prints all eighteen and checks them (⚑ CP-72, CP-83, CP-92 below).
+  a gate at phase 40 prints all twenty-three and checks them (⚑ CP-72, CP-83, CP-92 below; eighteen until CP-103, §8).
 - **Chosen shape:** Shape B, three sums over one tag byte split by quarter
   (`docs/arcs/parts/crypto-primitives-K23.md:107-117`, the call at `:142-149`),
-  encoded as `:151-175` states, with the nine arms of the table at `:177-192` and two of the three its note at `:192` adds, `d-epoch` and `x-name`, with `x-seal` taking `TagLen` and `d-commit` joining `DeriveUse` by `K19` (`docs/arcs/parts/crypto-primitives-K19.md:204-206`, `:253`), ahead of the design's table at `docs/arcs/parts/crypto-primitives-K23.md:186`, whose revisit is owed (⚑ CP-83 below); and `d-ratchet p` joining `DeriveUse` by `K35` (`docs/arcs/parts/crypto-primitives-K35.md:628-639`), a third point ahead of that table (⚑ CP-92, §6). ⚑ *2026-11-22 (CP-95): the `K23` design revisit has run; `docs/arcs/parts/crypto-primitives-K23.md` §7 (`:321-454`) holds `x-seal t`, `d-commit` and `d-ratchet p`, and the design is level with this SPEC. Read the later statements that it is owed (`:388-397`, `:578-583`, `:655-657` of this file) as done.*
+  encoded as `:151-175` states, with the nine arms of the table at `:177-192` and two of the three its note at `:192` adds, `d-epoch` and `x-name`, with `x-seal` taking `TagLen` and `d-commit` joining `DeriveUse` by `K19` (`docs/arcs/parts/crypto-primitives-K19.md:204-206`, `:253`), ahead of the design's table at `docs/arcs/parts/crypto-primitives-K23.md:186`, whose revisit is owed (⚑ CP-83 below); and `d-ratchet p` joining `DeriveUse` by `K35` (`docs/arcs/parts/crypto-primitives-K35.md:628-639`), a third point ahead of that table (⚑ CP-92, §6). ⚑ *2026-11-22 (CP-95): the `K23` design revisit has run; `docs/arcs/parts/crypto-primitives-K23.md` §7 (`:321-454`) holds `x-seal t`, `d-commit` and `d-ratchet p`, and the design is level with this SPEC. Read the later statements that it is owed (`:388-397`, `:578-583`, `:655-657` of this file) as done.* ⚑ *CP-103 (§8): `crypto-primitives/K63`, minted `E415`, adds `g-log-link`, `g-log-agg` and `d-log k` (`docs/arcs/parts/crypto-primitives-K63.md:471-512`), a fourth point ahead of the `K23` table.*
 - **Builds on today's tree.** Both steps of §3 wait on no element; their one wait is the order holding the crypto lane until memopts finishes (⚑ CP-83). The encoder
   emits `Bytes` through the prelude's byte layer and needs no `Bits n`, measured
   in §2.
@@ -90,29 +90,29 @@ no contiguity (`tools/test/run-tests.sh:125-137`).
 - **Change:**
   - `(module crypto/domain (cat A) (alt upper))`, importing `prelude/prelude`
     only.
-  - Three field sums: `(data Aud () (a-hop) (a-holder) (a-asker))`, `(data RStep () (rs-node) (rs-next))` (⚑ CP-92, §6) and
+  - Four field sums: `(data Aud () (a-hop) (a-holder) (a-asker))`, `(data RStep () (rs-node) (rs-next))` (⚑ CP-92, §6), `(data LogKey () (lk-start) (lk-seal) (lk-mac))` (⚑ CP-103, §8) and
     `(data TagLen () (t64) (t128))`, with `aud-ix` giving 0, 1, 2 and
-    `tag-bits` giving 64, 128, and `rs-ix` giving 0, 1.
-  - The three sums: `DigestUse` with `g-commit`, `g-seam-name`; `DeriveUse` with
-    `d-link`, `d-route`, `d-slice (aud Aud)`, `d-epoch`, `d-commit`, `d-ratchet (pos RStep)`; `DuplexUse` with `x-seal (tlen TagLen)`,
-    `x-tag (tlen TagLen)`, `x-keystream`, `x-wrap`, `x-name` (⚑ CP-83, CP-92 below).
+    `tag-bits` giving 64, 128, and `rs-ix` giving 0, 1, and `lk-ix` giving 0, 1, 2 (⚑ CP-103).
+  - The three sums: `DigestUse` with `g-commit`, `g-seam-name`, `g-log-link`, `g-log-agg` (⚑ CP-103); `DeriveUse` with
+    `d-link`, `d-route`, `d-slice (aud Aud)`, `d-epoch`, `d-commit`, `d-ratchet (pos RStep)`, `d-log (k LogKey)` (⚑ CP-103); `DuplexUse` with `x-seal (tlen TagLen)`,
+    `x-tag (tlen TagLen)`, `x-keystream`, `x-wrap`, `x-name` (⚑ CP-83, CP-92, CP-103 below).
   - `left-encode (-> I64 Bytes)`, AUSP800185:458-466 for any non-negative
     `I64`, over `dm-b1`, the one-byte helper, and a width loop that stops at 8
     bytes: a loop with no stop never returned at 2^56 (§2).
   - `digest-bits`, `derive-bits`, `duplex-bits`, each `(-> <Sum> I64)` by a
-    total `case`, carrying the table's `L`: 512, 192; 256, 256, 256, 256, 256, 256; `tag-bits t`,
+    total `case`, carrying the table's `L`: 512, 192, 512, 128; 256, 256, 256, 256, 256, 256, 256 (⚑ CP-103); `tag-bits t`,
     `tag-bits t`, 0, 128, 128.
   - `enc-digest`, `enc-derive`, `enc-duplex`, each `(-> <Sum> Bytes)` by a total
     `case`: the arm's tag through `dm-b1`, then `left-encode` of the sum's length
-    function, then for `d-slice` one byte of `aud-ix` and for `d-ratchet` one byte of `rs-ix`. Tags in decimal with hex
-    comments, 0, 1; 64, 65, 66, 68, 69, 70; 128, 129, 130, 131, 132. 67 (`0x43`) stays unwritten, `d-stage s`'s.
+    function, then for `d-slice` one byte of `aud-ix`, for `d-ratchet` one byte of `rs-ix` and for `d-log` one byte of `lk-ix` (⚑ CP-103). Tags in decimal with hex
+    comments, 0, 1, 5, 6; 64, 65, 66, 68, 69, 70, 71; 128, 129, 130, 131, 132 (⚑ CP-103). 67 (`0x43`) stays unwritten, `d-stage s`'s, and 2 to 4 (`0x02` to `0x04`) stay unwritten, `K6`'s (§8).
   - The fixture, inline in the gate as `tools/test/crypto.sh:92-140` does,
     prints each label's bytes in one `==BEGIN label==` block per arm and field
-    value, eighteen blocks, and `left-encode` at 0, 64, 128, 192, 255, 256, 512,
+    value, twenty-three blocks (⚑ CP-103; eighteen before), and `left-encode` at 0, 64, 128, 192, 255, 256, 512,
     65535, 65536, 2^56 − 1, 2^56 and 2^63 − 1, the last three spelled in
     decimal. The fixture runs under `timeout`, so a width loop that never
     returns reads red instead of holding the suite.
-- **Gate rows:** P1, C1, G1 to G5 of §4, mutants M1 to M6 and M9 to M15.
+- **Gate rows:** P1, C1, G1 to G5 of §4, mutants M1 to M6, M9 to M15, and M17 to M19 of §8 (⚑ CP-103).
 - **Size:** M. The module about 60 lines, measured from the 45-line probe plus
   comments; the gate about 220 lines on `tools/test/keccak-p.sh`'s layout; one
   phase line.
@@ -128,10 +128,10 @@ no contiguity (`tools/test/run-tests.sh:125-137`).
   - N2: a second fixture holds `cov-digest`, `cov-derive`, `cov-duplex`, each a
     total `case` over its sum returning the arm's block count, and prints their
     sum over one value of each arm. The row asserts the fixture compiled and the
-    printed count is 18, equal to G1's block count. It stands apart from step
+    printed count is 23 (⚑ CP-103; 18 before), equal to G1's block count. It stands apart from step
     1's fixture, which holds no `case` over a sum, so an arm added to a sum
-    reddens N2 and leaves G1 to G5 scored. N3, the closed field of `d-ratchet`, is §6's.
-- **Gate rows:** N1, N2 of §4 and N3 of §6, mutants M7, M8, M16.
+    reddens N2 and leaves G1 to G5 scored. N3, the closed field of `d-ratchet`, is §6's, and its `d-log` programs §8's (⚑ CP-103).
+- **Gate rows:** N1, N2 of §4 and N3 of §6, mutants M7, M8, M16, and M20 of §8 (⚑ CP-103).
 - **Size:** S, about 80 gate lines.
 - **Waits on:** step 1.
 
@@ -147,13 +147,13 @@ asserts.
 |---|---|---|
 | P1 | AUSP800185's sha256 equals its `.meta`, and `:469` reads `yield 10000000 00000000` | none; a pin row |
 | C1 | `chirality_blob_file "lib:prog" prog/compiler.prog \| grep -c '(module crypto/'` prints 0 | none; a measurement |
-| G1 | each of the eighteen blocks equals the bytes bash builds from the design table's `T`, `L` and `F` columns (`:181-189`), and for `d-epoch` and `x-name` the note's (`:192`), for `d-commit` and `x-seal t` `K19`'s (`docs/arcs/parts/crypto-primitives-K19.md:204-206`, `:253`, `:564-565`), for `d-ratchet p` §6's (`docs/arcs/parts/crypto-primitives-K35.md:628-634`), with its own `left_encode` | M1 to M6, M9 to M15 |
+| G1 | each of the twenty-three blocks (⚑ CP-103; eighteen before; `g-log-link`, `g-log-agg` and `d-log k` from §8's table, `docs/arcs/parts/crypto-primitives-K63.md:479-483`) equals the bytes bash builds from the design table's `T`, `L` and `F` columns (`:181-189`), and for `d-epoch` and `x-name` the note's (`:192`), for `d-commit` and `x-seal t` `K19`'s (`docs/arcs/parts/crypto-primitives-K19.md:204-206`, `:253`, `:564-565`), for `d-ratchet p` §6's (`docs/arcs/parts/crypto-primitives-K35.md:628-634`), with its own `left_encode` | M1 to M6, M9 to M15, M17 to M19 |
 | G2 | `left-encode 0` equals P1's line read bit 0 first (AUSP800185:408-409), `01 00`; 256, 65536, 2^56 and 2^63 − 1 equal the literals `2 1 0`, `3 1 0 0`, `8 1 0 0 0 0 0 0 0` and `8 127 255 255 255 255 255 255 255`, read from the definition at AUSP800185:461-466, which fix the digit order and the top width apart from bash's own `left_encode`; all twelve values equal bash's `left_encode` | M3 |
-| G3 | eighteen blocks, and no block equals or begins another, over all 306 ordered pairs | M1, M2, M9, M11 to M15 |
+| G3 | twenty-three blocks, and no block equals or begins another, over all 506 ordered pairs (⚑ CP-103; eighteen and 306 before) | M1, M2, M9, M11 to M15, M17 to M19 |
 | G4 | `DigestUse` tags in 0 to 63, `DeriveUse` in 64 to 127, `DuplexUse` in 128 to 191, none in 192 to 255 | M4 |
 | G5 | every block is 3 to 5 B, so `103 − max` is at least 98 | M3, M6 |
 | N1 | the three cross-sum programs fail with the `checked against a different data type` diagnostic naming the arm; their twins compile | M7 |
-| N2 | the second fixture compiles with its three total `case`s and prints 18; N3's row is §6's | M8 |
+| N2 | the second fixture compiles with its three total `case`s and prints 23 (⚑ CP-103; 18 before); N3's row is §6's | M8 |
 
 Mutants, each a `sed` over the scratch copy, refused when it changes nothing:
 
@@ -184,10 +184,10 @@ Mutants, each a `sed` over the scratch copy, refused when it changes nothing:
 - **Baseline:** no `lib/crypto/domain.chiral`, no `tools/test/domain.sh`, no
   phase 40.
 - **Expected:** after step 1, phase 40 prints P1, C1 and G1 to G5 `ok` and M1 to
-  M6 and M9 to M15 each red where the tables say; after step 2, N1 to N3 `ok` and M7, M8, M16 red.
+  M6, M9 to M15 and M17 to M19 each red where the tables say; after step 2, N1 to N3 `ok` and M7, M8, M16, M20 red (⚑ CP-103).
   `registration.sh` stays green.
 - **Named phase:** "the use label (E207)", `domain.sh`, phase 40.
-- **Done when:** `tools/test/domain.sh` prints every row `ok` with all sixteen
+- **Done when:** `tools/test/domain.sh` prints every row `ok` with all twenty (⚑ CP-103; sixteen before)
   mutants run and each reddening its rows, and `run-tests.sh` dispatches it as
   phase 40.
 
@@ -491,7 +491,7 @@ The `E216` SPEC's steps 4 and 5 write the arm and wait on it
   is `K35`'s C3 under a `Ratchet` parent, whose two children differ in `p`
   (`docs/arcs/parts/crypto-primitives-K35.md:634-635`).
 
-**The counts, recomputed.** `DigestUse` 2 arms, 2 strings; `DeriveUse` 6
+**The counts, recomputed** (⚑ *the set at CP-92; sixteen arms and twenty-three strings since CP-103, §8*). `DigestUse` 2 arms, 2 strings; `DeriveUse` 6
 arms, 9 strings; `DuplexUse` 5 arms, 7 strings: thirteen arms, eighteen
 strings, 18 × 17 = 306 ordered pairs, none equal and none a prefix of
 another, by a scratch enumeration of every string from AUSP800185:458-466.
@@ -575,7 +575,7 @@ root where checks 1 to 3 run or by revisit of `K4`'s check 5 at
   `ruled` 2026-10-06, option L; its verdict, no step waits on `E206` or
   `:675`, stands.
 
-**Ahead of the design on three points.** The `K23` design's table
+**Ahead of the design on three points** (⚑ *four since CP-103, §8*). The `K23` design's table
 (`docs/arcs/parts/crypto-primitives-K23.md:177-192`) writes `x-seal`
 field-free at 128 (`:186`), holds no `d-commit`, and holds no `d-ratchet p`.
 This SPEC writes all three, on `K19` (`:388-394`) and on `K35` §8 item 5. A
@@ -682,3 +682,191 @@ author-tier FLAG.
 - **Prior art.** Unchanged from §6; no query run.
 
 Lines 1 to 597 keep their numbers. Lines edited in place: `:558`, `:572`.
+
+## 8. Revisit, 2026-11-22: against the audit record's chain (CP-103)
+
+The trigger is `docs/arcs/parts/crypto-primitives-K63.md`, `audited` by its
+re-audit (`:1101`) and minted as `E415` (`docs/elements/ledger.md:668`). Its §7
+item 3 (`docs/arcs/parts/crypto-primitives-K63.md:471-512`) owes this SPEC
+three arms, its ledger row names them (`:350`), and its re-audit fixes their
+widths (`:1162-1174`). Three arms and one field sum join step 1:
+
+| sum | arm | T | L | F | bytes, decimal | hex | owner | consumer |
+|---|---|---|---|---|---|---|---|---|
+| `DigestUse` | `g-log-link` | 5 (`0x05`) | 512 | none | `5 2 2 0` | `05 02 02 00` | `E415`, `docs/arcs/parts/crypto-primitives-K63.md:482`, `:501` | `link_k`, `E206`'s `digest` over `left-encode(k)`, `link_{k-1}` at 64 B and the sealed body (`docs/arcs/parts/crypto-primitives-K63.md:515-520`, `:861-864`) |
+| `DigestUse` | `g-log-agg` | 6 (`0x06`) | 128 | none | `6 1 128` | `06 01 80` | `E415`, `docs/arcs/parts/crypto-primitives-K63.md:483`, `:501` | `μ_i`, `digest` over `μ_{i-1}` and `t_i`, 16 B each (`docs/arcs/parts/crypto-primitives-K63.md:521-523`) |
+| `DeriveUse` | `d-log k` | 71 (`0x47`) | 256 | `k`, the closed sum `LogKey`: `lk-start` 0, `lk-seal` 1, `lk-mac` 2 | `71 2 1 0 0`, `71 2 1 0 1`, `71 2 1 0 2` | `47 02 01 00 00`, `47 02 01 00 01`, `47 02 01 00 02` | `E415`, `docs/arcs/parts/crypto-primitives-K63.md:479-481`, `:487-500` | `derive-ratchet` from the ceremony's root under `lk-start`, the record's identity as context (`docs/arcs/parts/crypto-primitives-K63.md:425`); `derive-key` of `K_i` and `M_i` under `lk-seal` and `lk-mac` from the step's `Node` (`:424`) |
+
+- **The tags.** `DeriveUse` writes 64 to 70 with 67 held for `d-stage s`
+  (`:108`), so 71 is the next free tag. A grep of `docs/`, `records/` and
+  `.planning/` for `0x47` on 2026-11-22 finds only `K63`
+  (`docs/arcs/parts/crypto-primitives-K63.md:498`, `:683`), its record row
+  (`records/crypto-primitives.md:908`) and the queue's note of it
+  (`.planning/DISPATCH-QUEUE.md:2098`). `DigestUse` writes 0 and 1. Tags 2 to
+  4 are `K6`'s, recorded here at `:233-235` from
+  `docs/arcs/parts/crypto-primitives-K6.md:413-415` and read by
+  `docs/arcs/parts/crypto-primitives-K29.md:56`; `K11`'s `g-transcript`
+  claims no tag (`docs/arcs/parts/crypto-primitives-K11.md:127`). They stay
+  unwritten as 67 does, so the two new `DigestUse` arms take 5 and 6.
+  `docs/arcs/parts/crypto-primitives-K63.md:504-505` left them "the next two
+  free at mint, `0x05` and `0x06` if `K6` lands first"; `K63` minted first,
+  and holding `K6`'s three gives the same pair while leaving `K6`'s bytes as
+  its design writes them.
+- **Injectivity.** Each label fixes `F`'s width, none, none and one byte, so
+  `enc(u)` delimits itself (`docs/arcs/parts/crypto-primitives-K23.md:164-167`).
+  After `g-log-link` come `left-encode(k)`, self-delimiting, `link_{k-1}` at
+  64 B and the body, the one variable field, last
+  (`docs/arcs/parts/crypto-primitives-K63.md:520`, `:861-864`). After
+  `g-log-agg` come two fixed 16 B fields. After `d-log k` come the 32 B parent
+  and the context (`docs/arcs/parts/crypto-primitives-K23.md:169-175`):
+  `lk-start`'s context is the record's 8 B identity, one field, last
+  (`docs/arcs/parts/crypto-primitives-K63.md:425`, `:845`); `lk-seal` and
+  `lk-mac` take leaves of the step's `Node` by `derive-key` with no context
+  field named (`:424`, `:716-719`). Framing past one field stays `E216`'s
+  (`:208`).
+- **The configuration rule**
+  (`docs/arcs/parts/crypto-primitives-K23.md:196-202`). The output length
+  rides in `L` for both digests. `g-log-agg` is the first `DigestUse` arm at
+  128 bits; its basis is `records/author-calls.md:637`'s tag rule, argued at
+  `docs/arcs/parts/crypto-primitives-K63.md:1168-1172`: the fold's inputs are
+  secret below t, so a forged `μ` is a 2^-128 guess. `LogKey` is a closed set
+  known at build, so it rides in the label as an `F` byte by
+  `docs/arcs/parts/crypto-primitives-K35.md:245-248`, encoded as `RStep` is
+  (`:469-470`). The three keys come from two parents, the root for
+  `lk-start` and the step's `Node` for the other two, and the three `F`
+  values differ, so no two collide from one parent either
+  (`docs/arcs/parts/crypto-primitives-K63.md:497`).
+- **The extension rule**
+  (`docs/arcs/parts/crypto-primitives-K23.md:209-214`). Each arm sits in the
+  sum of the entry it calls: the two digests in `DigestUse`, the keys in
+  `DeriveUse`. N2 refuses the module until each is cased.
+- **Measured.** Probe one to probe four, 2026-11-22 at `a936b8d1`, through
+  `bin/chirality run` at 512 MB, over a scratch module of `RStep`, `LogKey`,
+  three `DeriveUse` arms and a total `case` returning the tag plus the field
+  index. Probe one, `(d-log lk-mac)`, exits 73, which is 71 plus 2; probe two,
+  `(d-log 3)`, fails `load: type mismatch`; probe three, `(d-log lk-other)`,
+  fails `load: unknown name lk-other`; probe four, `(d-ratchet lk-mac)`, fails
+  `load: lk-mac checked against a different data type`. No def or data in
+  `lib/`, `prog/` or `tools/` is named `LogKey`, `lk-start`, `lk-seal`,
+  `lk-mac`, `lk-ix`, `d-log`, `g-log-link` or `g-log-agg` (grep, 2026-11-22).
+
+**The counts, recomputed.** `DigestUse` 4 arms, 4 strings; `DeriveUse` 7
+arms, 12 strings; `DuplexUse` 5 arms, 7 strings: sixteen arms, twenty-three
+strings, 23 × 22 = 506 ordered pairs. A scratch enumeration of every string
+from AUSP800185:458-466 finds none equal and none a prefix of another. The
+tag is byte 0, and the five tags that hold more than one string (66, 70, 71,
+128, 129) hold strings of one length that differ in their last byte. Lengths
+3 to 5 B, the longest `d-slice`, `d-ratchet` and `d-log` at 5 B, so G5 holds
+and the context keeps 98 B. Tags 5 and 6 sit in 0 to 63 and 71 in 64 to 127,
+so G4 holds. N2's total is 4 + 12 + 7 = 23. G2's twelve `left-encode` values
+do not move. With `d-stage s` at 256 values: seventeen arms, 279 strings,
+none equal or a prefix. With `K6`'s three `DigestUse` arms at a 64 B chaining
+value: 26 strings, also clean. The counts at `:494-502` and the re-audit at
+`:605-620` are the set at CP-92, dated.
+
+**Change plan.** Step 1 gains `LogKey` beside `RStep`, `lk-ix`, the three
+arms, their cases in `digest-bits` (512, 128), `derive-bits` (256) and the two
+encoders, five fixture blocks, and M17 to M19: about 12 module lines, one
+commit, outside the compiler's closure. Step 2 gains three arms in N2's
+`cov-digest` and `cov-derive`, three programs in N3 and M20. Neither step waits
+on `E415`; `E415`'s build waits on these arms
+(`docs/arcs/parts/crypto-primitives-K63.md:1201-1204`).
+
+**Gate rows and mutants.** G1 and G3 read the five new blocks (`:150`,
+`:152`). Each mutant changes one token:
+
+- **M17** `g-log-link`'s tag 5 made 0: it prints `0 2 2 0`, `g-commit`'s
+  string, so a record's link and a commitment over one message are one output.
+  G3 red on the equal pair, and G1; G4 and G5 hold.
+- **M18** `d-log`'s tag 71 made 70: `d-log lk-start` prints `70 2 1 0 0`,
+  `d-ratchet rs-node`'s string, and `d-log lk-seal` prints `70 2 1 0 1`,
+  `rs-next`'s, so the chain's start equals a step's `Node` and the seal key
+  equals the successor over one parent. G3 red on two equal pairs, and G1; G4
+  and G5 hold.
+- **M19** `lk-ix`'s `lk-mac` case returns 1: `d-log lk-mac` prints
+  `lk-seal`'s string, so `M_i` equals `K_i` and the seal key also keys the
+  unkept tag. G3 red, and G1; G4 and G5 hold.
+- **N3** (step 2) gains probe two, three and four's programs, each failing to
+  load with the diagnostic quoted above, and their twin, probe one's
+  `(d-log lk-mac)` handed to `enc-derive`, which compiles.
+- **M20** `d-log`'s field declared `(k I64)`, its encoder writing `k` through
+  `dm-b1`: `(enc-derive (d-log 3))` compiles and prints a fourth string,
+  `71 2 1 0 3`, so N3 goes red. Step 1's fixture and N2's hand `d-log` a
+  `LogKey` arm and fail to load under M20, so it is scored on N3's programs
+  alone, as M16 is.
+
+Twenty mutants, M1 to M20.
+
+**`E414`, the nonce cell, needs no label this SPEC lacks.** Read against
+`docs/arcs/parts/crypto-primitives-K30.md` §7 and §8 (`:341-760`):
+
+- The epoch key is `derive` under `d-epoch`, written at `:279`
+  (`docs/arcs/parts/crypto-primitives-K30.md:474-476`, `:528`).
+- A child open spends a parent token's value in a derived key's context; the
+  label of that derivation is `K35`'s and requirement 7's
+  (`docs/arcs/parts/crypto-primitives-K30.md:477-484`), and no row names an
+  arm for it.
+- A seal at rest takes a derived nonce at `key-custody/KC15`'s site, which
+  waits on `records/author-calls.md:736`, `unreviewed`
+  (`docs/arcs/parts/crypto-primitives-K30.md:506`, `:697-699`). An arm lands
+  by the extension rule when that design names one.
+- Tripped over, and left to its owner: `docs/arcs/parts/crypto-primitives-K30.md:627-628`
+  puts the `NonceMode` byte in `d-epoch`'s context. That set is closed and
+  known at build, and `docs/arcs/parts/crypto-primitives-K35.md:245-248` puts
+  such a field in the label as an `F` byte. The bytes stay injective either
+  way, the epoch at a fixed 16 B and the mode at one byte, and `d-epoch` has a
+  second consumer with no mode, the compartment epoch key
+  (`docs/arcs/parts/crypto-primitives-K64.md:186`). Moving the mode into the
+  label reshapes `d-epoch` for two consumers, which is a revisit of the `K30`
+  design against `K35`'s rule. The epoch row at
+  `docs/arcs/parts/crypto-primitives-K35.md:242` names the 16 B epoch as the
+  whole context and owes the mode byte under either answer.
+
+**Owed in other files, which this run leaves unedited.**
+
+- `docs/elements/specs/E212-output-length-security-parameter-every-SPEC.md`:
+  `:110-113`, twenty-three values, adding `g-log-link`, `g-log-agg`,
+  `d-log lk-start`, `d-log lk-seal`, `d-log lk-mac`; `:126`, a row
+  `g-log-link` at 512 on `records/author-calls.md:638`
+  (`docs/arcs/parts/crypto-primitives-K63.md:1162-1163`); a row `g-log-agg` at
+  128 on `:637`'s tag rule (`docs/arcs/parts/crypto-primitives-K63.md:1168-1172`);
+  `:128`, the derived-key row gains the three `d-log` values at 256; `:200`
+  and `:202`, G1's lines and G3's total at 23; `:55` and `:314`, eighteen to
+  twenty-three; `:115`, whether `cover.chiral` gains a `LogKey` case, as it
+  holds none for `Aud` or `RStep`.
+- `docs/elements/specs/E407-output-budget-check-every-primitive-SPEC.md`:
+  `:76`, field sums gain `LogKey` (`lk-start`, `lk-seal`, `lk-mac`), "six in
+  all" reads seven, "Thirteen arms, eighteen values" reads sixteen and
+  twenty-three; `:77`, `L` per value `512, 192, 512, 128` for `DigestUse`;
+  `:88`, seven total cases; `:519`, sixteen arms and twenty-three values over
+  seven sums; `:75` and `:132`, the map at 23 labels and 7 modules, 30 rows.
+- `docs/banks/wire.md`: after `:883` (`g-commit`), rows `g-log-link` (label,
+  `none` (the record's link and head, storage; whether the head travels is
+  `KC74`'s, `docs/arcs/parts/crypto-primitives-K63.md:1087-1088`)) and
+  `g-log-agg` (label, `none` (inside the sealed state; it does not travel)); after
+  `:892` (`d-ratchet rs-next`), rows `d-log lk-start`, `d-log lk-seal`,
+  `d-log lk-mac`, each `none (a derived key)`; `:903`, 30 rows (23 labels,
+  7 modules), 24 outputs carrying a ruled size, 19 with no wire site. The
+  `crypto/record` module row lands at `E415`'s build
+  (`docs/arcs/parts/crypto-primitives-K63.md:1227-1228`).
+- Also counting this SPEC's arms:
+  `docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:849`;
+  `docs/arcs/parts/crypto-primitives-K77.md:83`, `:482-484`, `:632`;
+  `docs/arcs/parts/crypto-primitives-K23.md:177-192`, whose table revisit is
+  owed on four points now.
+
+**Prior art.** Schneier and Kelsey derive each entry's key and the next
+secret from one secret under two distinct constant strings,
+`hash("Encryption Key"; W; A_j)` and `hash("Increment Hash"; A_j)`
+(SCHNEIERKELSEY99:321, :366), the shape `d-log`'s `F` byte and
+`d-ratchet rs-next` give. RFC 9162 prefixes a leaf hash with `0x00` and a node
+hash with `0x01` and states that "domain separation is required to give
+second preimage resistance" (RFC9162:337, :343, :355), the shape that gives
+the record's link a `DigestUse` tag of its own. Both are pinned and read by
+FD-108 (`records/findings.md:3870`). No query ran.
+
+The SPEC reads `draft` until a bounded SPEC re-audit of this section and the
+⚑ lines it lists. Lines edited in place: `:6`, `:22`, `:25`, `:93`, `:95`,
+`:96`, `:97`, `:98`, `:103`, `:107`, `:108`, `:111`, `:115`, `:131`, `:133`,
+`:134`, `:150`, `:152`, `:156`, `:187`, `:190`, `:494`, `:578`. Lines 1 to 684
+keep their numbers.
