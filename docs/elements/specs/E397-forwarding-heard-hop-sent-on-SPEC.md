@@ -120,7 +120,7 @@ P7 (van Oorschot and Wiener's parallel collision search) stay owed, unpinned.
   `hop-view-onward`, `enc-onward` (`E354`, `E358`); `beat.chiral` with `Beat`,
   `beat-fixed`, `beat-free`, `beat-span`, `outbox-fifo-push`,
   `outbox-fifo-pop` (`E347`); `hop-table.chiral` with `Heard`'s six arms,
-  `NodeLinkPlan`, `HopTable` at seven parameters, `HopTableForwardR`,
+  `NodeLinkPlan`, `node-link-stream` taking a `StreamOrigin` and `node-link-tether` a `(slot Bool)` (SN-75, §11), `HopTable` at seven parameters, `HopTableForwardR`,
   `hop-table-forward` taking `(inbound I64)`, `HopTableLinkR` and `hop-table-link`
   (`E357` after SN-23 and SN-27, its §12); `mark.chiral` with `mark-crypto-form` and
   `party-crypto-form` (`E385`), for the subjects; `sock-link.chiral` with `hop-table-wake`; `run_phase` lines for
@@ -692,17 +692,17 @@ through `E379`'s stream links, so each range holds one link: at A, 1 to B and
 A's route is `(1 1 1)`, B logs `sent 1` and C `sent 1`. Every onward step is
 a dialled link, as `SN18` §12 counts on (`shrednet-SN18.md:947-951`). That
 the accepts take 65535 rests on `E379`'s `stream-link-accept` calling
-`node-link-stream` at `slot` `false` (`SN18` §12 residue 5), its own revisit, and the dialled links' 1 on its `stream-link-connect` calling it at `slot` `true`; `E379`'s SPEC still calls the maker without `slot` (`E379` SPEC `:187-194`).
+`node-link-stream` at `stream-origin-accept` (`SN18` §12 residue 5), and the dialled links' 1 on its `stream-link-connect` calling it at `stream-origin-dial`, as `E379`'s SPEC now reads (`E379` SPEC `:188`, `:193`, its §11). ⚑ *Said `slot` `false` and `slot` `true`, and that `E379` called the maker without `slot`, until 2026-11-22 (SN-75, §11).*
 
-**Maker calls.** `E357`'s `node-link-stream` and `node-link-tether` take a
-`(slot Bool)` first (`E357` SPEC §15). The pure and bus subjects' links 1 to
-5 pass `slot` `true`, so every id F1 to F9 and F4 pin is the one they pinned;
-F10 alone makes links at `slot` `false`.
+**Maker calls.** `E357`'s `node-link-stream` takes a `StreamOrigin` first and `node-link-tether` a
+`(slot Bool)` (`E357` SPEC §15, §17). The subjects' stream links 1, 2, 4, 5 and the bus subject's 1
+pass `stream-origin-dial` and tether link 3 `slot` `true`, so every id F1 to F9 and F4 pin is the one they pinned;
+F10 alone makes links at `stream-origin-accept`. ⚑ *Every stream link at `slot` until 2026-11-22 (SN-75, §11).*
 
 **Row SN-36 adds** to §4, last in the pure subject's run:
 
 - **F10** closed links pruned: on a fresh cache at `now` 20000, the pure
-  subject makes stream link 65535 at `slot` `false`; the three hops toward link 2 this row forwards are distinct parcels, so none meets another's key; a hop toward link 2
+  subject makes stream link 65535 at `stream-origin-accept` (⚑ *`slot` `false` until 2026-11-22, SN-75*); the three hops toward link 2 this row forwards are distinct parcels, so none meets another's key; a hop toward link 2
   heard on 65535, sent, `held` 1 on 65535; a `(2048 8)` hop toward tether
   link 3 heard on 65535, `pair` 1 on 65535. 65535's peer end is closed and
   `hop-table-wake` at 20001, from `sock-link.chiral`, which this subject
@@ -710,7 +710,7 @@ F10 alone makes links at `slot` `false`.
   link 1 at 20001: sent, `held` 1 on link 1 and no entry for 65535. A hop
   toward id 9 heard on link 1: `no-link` 1 on link 1, `dropped` holding no
   entry for 65535 and key 0 reading `pair` 1, its other seven counts 0. A
-  second link at `slot` `false`, 65536, and a hop toward link 2 heard on it
+  second link at `stream-origin-accept`, 65536, and a hop toward link 2 heard on it
   at 20002: sent, `held` 1 on 65536. At 22003 a hop toward id 9 heard on
   link 1: the sweep pops the three entries, 65535's with no `held` entry,
   then `no-link` 2 on link 1; `held` empty, `seen` 0.
@@ -745,7 +745,7 @@ nothing, and `per-flow` hit one row off the question (`:4701`).
 
 **Residue.**
 
-1. `E379`: `stream-link-accept` at `slot` `false` and `stream-link-connect` at `slot` `true`, which R1's ids rest on
+1. `E379`: `stream-link-accept` at `stream-origin-accept` and `stream-link-connect` at `stream-origin-dial` (⚑ *`slot` `false` and `true` until 2026-11-22, SN-75; taken by `E379`'s §11*), which R1's ids rest on
    (`SN18` §12 residue 5), its own revisit.
 2. The ledger row (`docs/elements/ledger.md:650`) names F1 to F8 and R1 by
    reading and no id; F10 is the session's to add with the row's next
@@ -820,7 +820,94 @@ second-preimage cost and a memoryless claw search for P7.
 P2 with the prune in the drop helper; step 4's cost check; every red set
 pinned at step 4, F10's among them. The build waits on `E357`, W1 on `E391`,
 R1 on `E379` behind `syscall-custody/SC10` and on `E379`'s revisit for the
-two `slot` arguments.
+two `slot` arguments (⚑ *taken 2026-11-22 as the two origins, `E379` SPEC §11, SN-75*).
 
 **For the session.** The ledger row (`docs/elements/ledger.md:650`) names
 no F10 (§9 residue 2).
+
+## 11. Revisit SN-75, 2026-11-22: the stream maker takes a `StreamOrigin` (`E357` SPEC §17)
+
+⚑ §9's maker calls (`:697-700`), F10 (`:705`, `:713`), R1's paragraph
+(`:695`) and residue 1 (`:748`) had every stream link made at `slot` `true` or
+`false`. `E357`'s SN-75 (its §17, commit `6c708f59`; `records/shrednet.md`
+SN-75) gives the stream maker a `StreamOrigin` in place of `(slot Bool)`:
+`stream-origin-dial` (slot range, recorded dialed), `stream-origin-redial`
+(local range, dialed), `stream-origin-accept` (local range, not dialed)
+(`E357` SPEC `:186`, `:193`). The tether maker keeps its `Bool`. §17's
+consumer 4 names this SPEC: the subjects' links made at `slot` `true` take
+`stream-origin-dial`, F10's at `slot` `false` take `stream-origin-accept`, ids
+unchanged. Verdict **AMEND**: Shape B, the module, its key, window, share,
+prune and decisions, every row's reading and every mutant hold. The status
+stays `audited` after §12.
+
+**Each call's origin, by what the code holds.** The pure and bus subjects'
+stream links sit on socketpairs, neither connected nor accepted, and stand
+for links the forwarder hears on and sends to by id: links 1, 2, 4 and 5 and
+the bus subject's 1 take `stream-origin-dial`, the reading `E357` §17 gives
+its own socketpair rows, and keep ids 1 to 5 from `next-link`. Tether link 3
+stays at `slot` `true`. F10's 65535 and 65536 stand for a stranger's accepts,
+the case §9's prune exists for, so they take `stream-origin-accept` and keep
+their ids from `next-local`. No subject relinks, so none passes
+`stream-origin-redial`. The ring roots call no maker: their links come through
+`E379`'s `stream-link-connect` and `stream-link-accept`, at dial and accept
+(`E379` SPEC `:188`, `:193`, §11), and R1's ids hold.
+
+**What moved, in place with line counts held:** Step 0 `:123`, confirming
+the two makers' first arguments; R1's paragraph `:695`; the maker calls
+`:697-700`; F10 `:705`, `:713`; residue 1 `:748`; §10's owed `:822-823`.
+
+**The gate.** No row or mutant is added. `forwarding.chiral` calls no maker
+and reads no link's record: the hop helper reads `hop-table-link`'s arm and
+plan alone (Step 2), so whether a stream was dialed changes no forwarding
+reading. A subject link made at `stream-origin-redial` instead of `accept`
+would take the same id and read the same in every row; that is correct for
+forwarding, which `SN19` gives no origin test, and the record's own rows are
+`E357`'s P10 and `E379`'s E1.
+
+**The origin census, owed to `E408`'s SPEC.** This SPEC feeds it no site.
+`lib/protocol/shrednet/forwarding.chiral` names no origin. The pure and bus
+subjects name `stream-origin-dial` over socketpairs, under
+`tools/test/samples/e397/`, outside the census's walk of
+`lib/protocol/shrednet/`, as `E357`'s own socketpair subjects are. R1's links
+reach the census through `E379`'s one site, `stream-link.chiral`'s
+`stream-link-connect`.
+
+**Probes owed**, none run (builds and probes are on hold on this VM): P2's
+root and the pure subject's link making at step 1 with the two origins, after
+`E357`'s Q20. Any other reading stops the run.
+
+**Size.** Unchanged: one argument per maker call.
+
+**Prior art.** `E357` §17's pins stand (go-libp2p's caller-given direction,
+LP2PSWARM:367, :378, LP2PSWDIAL:616, FD-248, GOP2PUPG:146-147, :168, FD-251;
+kad-dht, KADDHTGO:608-609, FD-247). Forwarding is direction-blind there too:
+no new fork, nothing new pinned.
+
+**Residue.** None new. `E379`'s revisit, §9 residue 1's, is taken by
+`E379` SPEC §11.
+
+## 12. SPEC re-audit of §11, 2026-11-22
+
+`pipeline-audit` at SPEC level, text only, over §11 and the lines it lists,
+against `E357` SPEC §17 and §18 (`:1683` to the end) and `E379` SPEC §11. No
+probe, no `pack.py` bundle.
+
+- **Citation truth.** Each in-place line carries the change §11 names:
+  `:123`, `:695`, `:697-700`, `:705`, `:713`, `:748`, `:822-823`. `E357` SPEC
+  `:186` and `:193` hold the record and the two makers' first arguments;
+  `E379` SPEC `:188` and `:193` hold the accept at `stream-origin-accept` and
+  the connect at `stream-origin-dial`. §9's maker paragraph had the pure and
+  bus subjects' "links 1 to 5" pass the stream argument, though the bus
+  subject's link 2 is `node-link-bus`'s, which takes none (Step 3); §11's
+  in-place edit at `:698-699` names the stream links and tether link 3
+  apart, and holds on reading.
+- **Code-forces honesty.** No shape re-decided; each origin follows `E357`
+  §17's consumer 4 and its socketpair reading.
+- **Plan sizing.** No step grows; each stays one commit.
+- **Gate soundness.** Every id F1 to F10 and R1 pin follows from the same
+  counters as before: dial draws `next-link` as `slot` `true` did, accept
+  `next-local` as `slot` `false` did (`E357` SPEC `:193`). No mutant edits a
+  maker call, so no red set moves.
+- **Residue.** `E357`, `E379` and `E408` are minted.
+
+No FIX, no FLAG. **PASS**; the frontmatter stays `audited`.

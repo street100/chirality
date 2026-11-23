@@ -86,7 +86,7 @@ stand-in holding a close that names `sock-close` alone; and this SPEC's
 | A. the target's rows, decisions 2 and 3 (`:301-302`) | rows at `E357`'s landed types, written from the landed face; a fixture binding each row to its def | a row's type is elaborated in the empty scope and must be a type (`lib/surface/parse.chiral:883-918`); rows generic in `B`, erased in `c` and at `w` in `n` and `h` elaborate (P1); a def annotated at a row's type over the def's name loads, and a drifted row is refused (P2, P2m, P2m2) | agrees. **Constrains:** the rows are copied verbatim from the landed heads of `hop-table.chiral` at step 0, since `E357` is unbuilt and its SPEC spells the result sums' parameters but not every head; the binding fixture is the guard that keeps them equal (decision 3). ⚑ *2026-11-22, SN-39: the table now types `((l) (p) (B) (r) (v) (k) (g))` and every def over it is generic in `r v k g` (`E357` SPEC §11, SN-27), and `connection-open` takes the client and the destination as `(SkeletonField c (Party k))` and the service as `(Maybe Bytes)` (§8, SN-22); P1 measured the table at three parameters, so each row is generic in the four more erased binders as in `B`, unmeasured, and still copied from the landed head* |
 | B. the target file's imports, the design's file table (`:263`) | `protocol/shrednet/hop-table` alone | names are reached through transitive imports (P9); `connection-open` takes a `(Route I64)` (`docs/arcs/parts/shrednet-SN7.md:337`), and `E357` SPEC step 1's import list names no `prelude/route` (`docs/elements/specs/E357-connection-type-over-hop-table-SPEC.md:176-178`) | agrees, with one condition: `base-connection.chiral` adds `(import "prelude/route")` only if the landed `hop-table.chiral` does not reach it. Reported to the session for `E357`'s audit (§5). ⚑ *Since taken: `E357` SPEC step 1 imports `prelude/route` (`:176`), so the condition adds no import (§5)* |
 | **C. the clauses, decision 5 (`:304`), `SN13` decisions 3 and 18 (`docs/arcs/parts/shrednet-SN13.md:364`, `:379`)** | each `(ports …)` clause is `SN13`'s column exactly (`:329-337`); parcel and ask-and-give name no crossing, so they collapse into every protocol | `port-gate` judges the body of every global the composite loads (`lib/typing/port-gate.chiral:104-117`, over `sig-globals`), and a prim is named as a crossing when `sig-prim-crosses` holds (`:57`; `lib/typing/kernel.chiral:414-415`), which is `ty-crosses` of its type (`:332-336`): an arrow whose row has any entry or any variable crosses (`lib/typing/effect-row.chiral:76-82`). The region externs `buf-new`, `buf-put` (`(row (st s))`), `bbuf-new`, `bbuf-put` and the seals `seal-arr`, `seal-bytes` (`(row e)`) are such arrows (`lib/memory/buf.chiral:41-42`, `:59-60`, `:67-68`). The codec names all six: `E354`'s header build inside `seal-arr` (`docs/elements/specs/E354-parcel-codec-every-parcel-header-SPEC.md:65`, `:287`, `:293`, `:314`) and `E358`'s `onward-make` (`docs/elements/specs/E358-audience-views-one-reader-parcels-SPEC.md:176`, `:262`). Every protocol file imports `base-connection`, which imports `hop-table`, which imports `parcel` | **refuses.** R1 is refused under the stream column; R1c runs with the six added. No form at `SN13`'s column admits a program that loads the parcel codec, so no protocol admits any program. See Refusals. ⚑ *Settled 2026-11-22 by revisit SN-12 (`records/shrednet.md`), reading 2: the six are no crossings and no column gains them; each clause stays `SN13`'s column (`docs/arcs/parts/shrednet-SN14.md:304`, `docs/arcs/parts/shrednet-SN13.md:364`), and this element builds after `E261`'s charge reads an extern whose row holds only region entries and row variables as no crossing, a change in `E261`'s lane that no row holds yet (`docs/arcs/parts/shrednet-SN14.md` residue 4). The re-run adds it to step 0 and row O* |
-| D. the establishment module, decision 8 (`:307`), the module table (`:280-285`) | four defs answering links into the table, generic in `B`, the `LSock` and the table on every arm of the accept; *"if `node-link-stream` gains a refusal arm … these defs hand the `Sock` back on it"* (`:293-294`) | `E357` row H gives `node-link-stream` the refusal `node-link-refused (1 back H) (1 t …)` with `H` the `Sock` (`E357` SPEC `:97`); the crossings answer `LisR`, `ConnR`, `AccR` (`lib/ports/sock.port:31-48`, `:63`, `:73-75`); R1c runs the four defs at `Unit`; P3 refuses an accept that loses the `LSock` | agrees. **Constrains:** each result sum gains a refused arm handing the `Sock` back: `StreamLinkAcceptR ((l CryptoForm) (p CryptoForm) (B (type 0)))` with `stream-link-accepted (id I64) (1 ls LSock) (1 t …)`, `stream-link-accept-err (msg Str) (1 ls LSock) (1 t …)`, `stream-link-accept-refused (1 s Sock) (1 ls LSock) (1 t …)`; `StreamLinkConnectR` with `stream-link-connected (id I64) (1 t …)`, `stream-link-connect-err (msg Str) (1 t …)`, `stream-link-connect-refused (1 s Sock) (1 t …)`. `stream-link-listen` answers `sock-listen`'s `LisR` as it is, and `stream-listener-close` is `lsock-close`. The module crosses, so it carries no `(module …)` form (`E357` row C). ⚑ *2026-11-22, SN-39: `node-link-stream` takes a `(slot Bool)` first (`E357` SPEC §15, SN-33): `stream-link-connect` dials, so it calls at `true`, the slot range 1 to 65534; `stream-link-accept` takes a stranger's link, so it calls at `false`, the local range from 65535, refused only at `I64`'s largest value (`docs/arcs/parts/shrednet-SN18.md:378`, residue 5 at `:1038-1039`). Each sum takes `((l CryptoForm) (p CryptoForm) (B (type 0)) (r CryptoForm) (v CryptoForm) (k CryptoForm) (g CryptoForm))` (SN-27). The module names no `hop-table` constructor or arm, `E357`'s C3 (§11)* |
+| D. the establishment module, decision 8 (`:307`), the module table (`:280-285`) | four defs answering links into the table, generic in `B`, the `LSock` and the table on every arm of the accept; *"if `node-link-stream` gains a refusal arm … these defs hand the `Sock` back on it"* (`:293-294`) | `E357` row H gives `node-link-stream` the refusal `node-link-refused (1 back H) (1 t …)` with `H` the `Sock` (`E357` SPEC `:97`); the crossings answer `LisR`, `ConnR`, `AccR` (`lib/ports/sock.port:31-48`, `:63`, `:73-75`); R1c runs the four defs at `Unit`; P3 refuses an accept that loses the `LSock` | agrees. **Constrains:** each result sum gains a refused arm handing the `Sock` back: `StreamLinkAcceptR ((l CryptoForm) (p CryptoForm) (B (type 0)))` with `stream-link-accepted (id I64) (1 ls LSock) (1 t …)`, `stream-link-accept-err (msg Str) (1 ls LSock) (1 t …)`, `stream-link-accept-refused (1 s Sock) (1 ls LSock) (1 t …)`; `StreamLinkConnectR` with `stream-link-connected (id I64) (1 t …)`, `stream-link-connect-err (msg Str) (1 t …)`, `stream-link-connect-refused (1 s Sock) (1 t …)`. `stream-link-listen` answers `sock-listen`'s `LisR` as it is, and `stream-listener-close` is `lsock-close`. The module crosses, so it carries no `(module …)` form (`E357` row C). ⚑ *2026-11-22, SN-39: `node-link-stream` takes a `(slot Bool)` first (`E357` SPEC §15, SN-33): `stream-link-connect` dials, so it calls at `true`, the slot range 1 to 65534; `stream-link-accept` takes a stranger's link, so it calls at `false`, the local range from 65535, refused only at `I64`'s largest value (`docs/arcs/parts/shrednet-SN18.md:378`, residue 5 at `:1038-1039`). Each sum takes `((l CryptoForm) (p CryptoForm) (B (type 0)) (r CryptoForm) (v CryptoForm) (k CryptoForm) (g CryptoForm))` (SN-27). The module names no `hop-table` constructor or arm, `E357`'s C3 (§11)* ⚑ *2026-11-22, SN-75: the `(slot Bool)` is now a `StreamOrigin` (`E357` SPEC §17): the connect passes `stream-origin-dial` (the slot range, recorded dialed), the accept `stream-origin-accept` (the local range, recorded not dialed); `stream-origin-redial` is `E408`'s relink and this module never passes it (§11)* |
 | E. the linear forms in `stream-link.chiral` | none | a linear field binder consumed under a `do` or inside an ω constructor field fails `load: field binder usage mismatch`, measured on this run's close stand-in (the `E357` SPEC's row O); a `case` on `B` is refused, `B` being no data | **constrains:** a `Unit` result is sequenced by `(case … ((unit) …))`; no def here cases `buses`; the defs thread the table through every arm |
 | F. the heads, the file table (`:261-268`), decision 4 (`:303`) | protocol files `import` and one `profile`; the target file `import` and one `target`; `.profile`'s structural test (`MAP.md:12`) | R1c, P5 and P9 load files of exactly those heads; a protocol file whose target is imported from another module is admitted (the design's T1, T2) | agrees |
 | G. opting in, decision 10 (`:309`; `SN13` decisions 11 and 13, `:372`, `:374`) | a program opts in by importing the file; a second form narrows | P6 refuses a reach outside the imported form; P7 refuses a root importing two protocol files, the intersection (`lib/lowering/compile-front.chiral:413-420`) | agrees: decision 10 as measured |
@@ -102,7 +102,7 @@ stand-in holding a close that names `sock-close` alone; and this SPEC's
 - **Constraints carried into §3:** rows copied from the landed heads, the
   binding fixture beside them; `prelude/route` in the target file only if the
   landed table does not reach it; the two result sums with their refused
-  arms; no `(module …)` in `stream-link.chiral`; `Unit` sequenced by `case`; the connect at `slot` `true`, the accept at `false`; `r v k g` on every type naming the table; no `hop-table` token in the six files;
+  arms; no `(module …)` in `stream-link.chiral`; `Unit` sequenced by `case`; the connect at `stream-origin-dial`, the accept at `stream-origin-accept` (⚑ *`slot` `true` and `false` until 2026-11-22, SN-75*); `r v k g` on every type naming the table; no `hop-table` token in the six files;
   heads as the file table; `ports/sock` imported by every protocol file; no establishment crossing in `tether-protocol` until `E403`;
   the round trip judged in-process by exit code, its clock by `:754`'s ruling;
   clause spellings from the landed `.port` files; `spt-` and `gsp-`; no
@@ -154,7 +154,7 @@ FD-65's Capsicum rows (`:2679`, `:2734`), which say nothing on memory.
   built, a root over the codec under the stream clause loading with none of row C's six listed;
   `E357` built, `lib/protocol/shrednet/hop-table.chiral` holding
   `connection-open`, `connection-put`, `connection-hear`, `connection-close`, `hop-table-link`, `HopTable` at seven parameters with `next-local`,
-  `node-link-stream` taking `(slot Bool)` first, with `node-link-refused`, `NodeLinkPlan` and
+  `node-link-stream` taking a `StreamOrigin` first with its three arms, `hop-table-dialed` with `hop-table-dialed-read` (⚑ *read `(slot Bool)` until 2026-11-22, SN-75, §11*), with `node-link-refused`, `NodeLinkPlan` and
   `node-link-plan-local`, `sock-link.chiral` holding `hop-table-step`,
   `hop-table-wake` and `hop-table-close`, `pool-bus.chiral` holding its four
   defs, `run_phase 159` in `tools/test/run-tests.sh`; in `lib/ports/` every
@@ -185,17 +185,17 @@ FD-65's Capsicum rows (`:2679`, `:2734`), which say nothing on memory.
   `protocol/shrednet/hop-table`; no `(module …)`. Row D's two sums, then:
   - `stream-link-listen (=> Str LisR)`: `sock-listen` of the path.
   - `stream-link-accept (=> (0 B (type 0)) (0 r CryptoForm) (0 v CryptoForm) (0 k CryptoForm) (0 g CryptoForm) (1 ls LSock) (NodeLinkPlan node-link-crypto-form) (1 t (HopTable node-link-crypto-form parcel-crypto-form B r v k g)) (StreamLinkAcceptR node-link-crypto-form parcel-crypto-form B r v k g))`:
-    `sock-accept`; on `acc-r` the `Sock` to `node-link-stream` at `slot` `false`, the local range, with the plan
+    `sock-accept`; on `acc-r` the `Sock` to `node-link-stream` at `stream-origin-accept`, the local range, recorded not dialed (⚑ *`slot` `false` until 2026-11-22, SN-75, §11*), with the plan
     and the table, `node-link-made` answering `stream-link-accepted` and
     `node-link-refused` answering `stream-link-accept-refused` with the `Sock`
     back; on `acc-err` `stream-link-accept-err` with the `LSock` and the table.
   - `stream-link-connect (=> (0 B (type 0)) (0 r CryptoForm) (0 v CryptoForm) (0 k CryptoForm) (0 g CryptoForm) Str (NodeLinkPlan node-link-crypto-form) (1 t (HopTable … B r v k g)) (StreamLinkConnectR … B r v k g))`:
-    `sock-connect`, then `node-link-stream` at `slot` `true`, the slot range, otherwise as the accept; `conn-err` answers
+    `sock-connect`, then `node-link-stream` at `stream-origin-dial`, the slot range, recorded dialed (⚑ *`slot` `true` until 2026-11-22, SN-75*), otherwise as the accept; `conn-err` answers
     `stream-link-connect-err` with the table. ⚑ *Said until 2026-11-22: `node-link-stream` with no range and the table at `B` alone (SN-39, §6).*
   - `stream-listener-close (=> (1 ls LSock) Unit)`: `lsock-close`.
   Never a `Sock` closed unasked; each arm threads the table.
 - **Check:** R1c's root over the base `lib/` with step 0's landed modules, its
-  clause the settled stream clause, runs: the connect's link id 1, the accept's 65535, every handle closed, the exit code pinned at implement time (R1c's 12 was read over one counter, §6).
+  clause the settled stream clause, runs: the connect's link id 1, the accept's 65535, `hop-table-dialed` of 1 `true` and of 65535 `false` (SN-75, §11), every handle closed, the exit code pinned at implement time (R1c's 12 was read over one counter, §6).
 - **Size:** S, about 25 and 70 lines. Leaves; no generation.
 
 ### Step 2: the four protocol files
@@ -223,7 +223,7 @@ FD-65's Capsicum rows (`:2679`, `:2734`), which say nothing on memory.
   `spt-connection.chiral`, `spt-bind.chiral`, and the load fixture
   `x1-reach.chiral` with its accept twin `x1-reach-ok.chiral`; §7's narrowing fixtures beside them.
 - **Change:** every def and every fixture's own profile and target `spt-`; no
-  `extern`; `insecure` only in each root's two constants for `r` and `g` (row L), `v` and `k` at `mark-crypto-form` and `party-crypto-form`; a table read only through `hop-table-link`, built at start by the open constructor with `next-link` 1 and `next-local` 65535 unless a row says otherwise.
+  `extern`; `insecure` only in each root's two constants for `r` and `g` (row L), `v` and `k` at `mark-crypto-form` and `party-crypto-form`; a table read only through `hop-table-link` and, for E1's record, `hop-table-dialed` (SN-75, §11), built at start by the open constructor with `next-link` 1 and `next-local` 65535 unless a row says otherwise.
   - `spt-round-trip`, importing `stream-protocol` alone (row I): listens on
     the path its front end hands as the one argument it can read without a
     crossing outside the column (a path compiled into the subject by the front
@@ -238,7 +238,7 @@ FD-65's Capsicum rows (`:2679`, `:2734`), which say nothing on memory.
     implement time.
   - `spt-establish`, under `stream-protocol`: E1 and E2 of §4 as distinct exit
     codes over one run (a connect to a path with no listener; a listen on a
-    path already bound; a table started at `next-link` 65535 by the open
+    path already bound; a connect and an accept on one fresh table, each id and its `hop-table-dialed` read (SN-75, §11); a table started at `next-link` 65535 by the open
     constructor, so `stream-link-connect` answers its refused arm with the
     `Sock`, which the subject closes; a table at `next-link` 1 and `next-local` 9223372036854775807, so `stream-link-accept` answers its refused arm with the `Sock` and the `LSock` and a connect on the same table is made at 1).
   - `spt-tether`, `spt-pool-bus`, `spt-connection`: each imports its protocol
@@ -302,7 +302,7 @@ FD-65's Capsicum rows (`:2679`, `:2734`), which say nothing on memory.
   - **E1** a connect to a path with no listener answers
     `stream-link-connect-err` with the table; a listen on a bound path answers
     `lis-err` (FD-206's `EADDRINUSE`); the connect's id is 1, from the slot range, and the accept's
-    65535, from the local range (SN-33, §6).
+    65535, from the local range (SN-33, §6); `hop-table-dialed` of 1 answers `true` and of 65535 `false` (SN-75, §11).
   - **E2** from a table at `next-link` 65535, `stream-link-connect` answers
     `stream-link-connect-refused` with the `Sock`; from a table at `next-local` 9223372036854775807, `stream-link-accept` answers `stream-link-accept-refused` with the `Sock` and the `LSock`, and a connect on it is made at 1.
   - **F1** `spt-tether`, **F2** `spt-pool-bus`, **F3** `spt-connection` each
@@ -322,7 +322,7 @@ FD-65's Capsicum rows (`:2679`, `:2734`), which say nothing on memory.
 - **Named phase:** Phase 173, `tools/test/shrednet-protocol.sh`, judge
   `prog/gate-shrednet-protocol.chiral`, subjects under
   `tools/test/samples/e379/`.
-- **Mutants, each run** (the design's at `:386-390`, then this SPEC's; SN-39's M9 and M10 in §6, `SN15`'s M11 to M14 in §7):
+- **Mutants, each run** (the design's at `:386-390`, then this SPEC's; SN-39's M9 and M10 in §6, re-read by SN-75 in §11, `SN15`'s M11 to M14 in §7, SN-75's M15 in §11):
 
   | # | edit | breaks | red set |
   |---|---|---|---|
@@ -454,8 +454,8 @@ after `E403`, a root importing both files is refused at `sock-listen` or
 
 | # | edit | breaks | red set |
 |---|---|---|---|
-| M9 | `stream-link-accept` calls `node-link-stream` at `slot` `true` | an accepted link spends the slot range; a stranger cycling the listener ends the dialled links | E1, E2 |
-| M10 | `stream-link-connect` calls at `slot` `false` | a dialled link no other node's route can name | E1, E2 |
+| M9 | `stream-link-accept` calls `node-link-stream` at `stream-origin-dial` (⚑ *at `slot` `true` until 2026-11-22, SN-75, §11*) | an accepted link spends the slot range and is recorded dialed; a stranger cycling the listener ends the dialled links and enters `peers-heard` | E1, E2 |
+| M10 | `stream-link-connect` calls at `stream-origin-accept` (⚑ *at `slot` `false` until 2026-11-22, SN-75*) | a dialled link no other node's route can name, recorded not dialed | E1, E2 |
 
 Each is a mutant of `stream-link.chiral`. Its needle is fixed at implement time
 and checked once by the front end (§3 step 4). Every other row stays green
@@ -825,3 +825,144 @@ neither crossing.
 
 **Prior art.** SN-43's nix `PollFd` from a `BorrowedFd`, FD-192, as §9 cites.
 No new fork, no author call.
+
+## 11. Revisit SN-75, 2026-11-22: the stream maker takes a `StreamOrigin` (`E357` SPEC §17)
+
+⚑ Row D (`:89`), the constraints (`:105`), Step 0 (`:157`) and Step 1
+(`:188`, `:193`) had `stream-link-connect` call `node-link-stream` at `slot`
+`true` and `stream-link-accept` at `slot` `false`, and §6's M9 and M10
+(`:457-458`) mutated those two `Bool`s. `E357`'s SN-75 (its §17, commit
+`6c708f59`; `records/shrednet.md` SN-75) replaces the stream maker's `(slot
+Bool)` with `StreamOrigin`: `stream-origin-dial` (slot range, `dialed`
+`true`), `stream-origin-redial` (local range, `true`), `stream-origin-accept`
+(local range, `false`), and adds `hop-table-dialed`, answering
+`hop-table-dialed-read (dialed Bool) (1 t …)`, `true` only for a live
+`nl-stream` recording `true` (`E357` SPEC `:186`, `:193`, `:198`). The tether
+maker keeps its `Bool`, and no def here calls it. Its table of callers names
+this SPEC's two calls (§17, `stream-link-connect` at dial, `stream-link-accept`
+at accept) and its M9 (item 3). Verdict **AMEND**: Shape A, the six files,
+the four defs, their sums and arms, the ids each call takes, row C's block on
+`syscall-custody/SC10`, and every other row and mutant hold. The status stays
+`blocked`.
+
+**Each call's origin, by what the code holds.** `stream-link-connect` holds a
+`Sock` from `sock-connect`, a stream this program dialed: `stream-origin-dial`,
+id from `next-link`, recorded dialed. `stream-link-accept` holds a `Sock` from
+`sock-accept`, a stream a stranger opened: `stream-origin-accept`, id from
+`next-local`, recorded not dialed. Neither relinks, so neither passes
+`stream-origin-redial`; a dialed stream that drops is relinked by `E408`'s
+`stream-dial-step`, not by this module. Every id §3 and §4 pin is the one they
+pinned: dial is `slot` `true`'s range and accept is `slot` `false`'s.
+
+**What moved, in place with line counts held:** row D `:89`; the
+constraints `:105`; Step 0 `:157`, now confirming `StreamOrigin`'s three arms
+and `hop-table-dialed`; Step 1 `:188`, `:193`, and its check `:198`, reading
+the record of both links; Step 3 `:226`, a subject may read
+`hop-table-dialed`, and `:241`, `spt-establish` making one connect and one
+accept on a fresh table and reading each record; §4 E1 `:305`; the mutant
+list's header `:325`; M9 and M10 `:457-458`.
+
+**The record in the gate.** Before this revisit nothing in §4 read whether a
+link was dialed, so an accept passing `stream-origin-redial` (ids unchanged,
+the record `true`) would pass every row. E1 now reads `hop-table-dialed` of
+the connect's link 1 `true` and of the accept's 65535 `false`. That is the
+reading `SN18` §17's hear rests on (`E357` SPEC §17, consumer 1): an accepted
+stream recorded dialed puts a stranger's party into `peers-heard`.
+
+**Mutants.** M9 re-read: the accept passes `stream-origin-dial`. Its link
+spends the slot range and is recorded dialed, so E1 reds on the id and the
+record, and E2's accept from a table at `next-local` 9223372036854775807 is
+made at `next-link` instead of refused. M10 re-read: the connect passes
+`stream-origin-accept`, so E1 reds on the id (65535 or above) and the record,
+and E2's connect from `next-link` 65535 is made in the local range instead of
+refused. Both red sets stay E1, E2. SN-75 adds:
+
+| # | edit | breaks | red set |
+|---|---|---|---|
+| M15 | `stream-link-accept` calls `node-link-stream` at `stream-origin-redial` | an accepted stream recorded dialed, its ids unchanged; a stranger's party admitted at the hear | E1 |
+
+M15 is a mutant of `stream-link.chiral`, its needle fixed at implement time
+and checked once by the front end (§3 step 4). E2's accept is refused in the
+local range either way, RT1 reads no record, and §7's rows read loads,
+refusals and crossings, which M15 leaves alone; so every row but E1 stays
+green. M15 is the next free label after §7's M14. A connect passing
+`stream-origin-redial` is not added: its id leaves the slot range, so E1 and
+E2 already red it on the same readings as M10, and the census below names it.
+
+**The origin census, owed to `E408`'s SPEC.** The maker cannot tell a
+`Sock` from `sock-connect` from one from `sock-accept` (`E357` SPEC §17, a
+named limit), so `E408`'s census of the files under `lib/protocol/shrednet/`
+naming `stream-origin-dial` or `stream-origin-redial` is the check that a
+dial origin is passed only where a `Sock` was connected. This SPEC feeds it
+one site: `lib/protocol/shrednet/stream-link.chiral`, def
+`stream-link-connect`, one `stream-origin-dial`, after `sock-connect`'s
+`conn-r`. `stream-link-accept` names `stream-origin-accept` alone, and the
+file names no `stream-origin-redial`. A census pinned per def, not per file,
+also reds M9 (a second `stream-origin-dial` in the same file) and M15 (a
+`stream-origin-redial` outside `E408`'s `stream-dial.chiral`); a per-file
+count reds M15 only. The subjects under `tools/test/samples/e379/` call no
+maker and lie outside the census's walk.
+
+**Probes owed**, none run (builds and probes are on hold on this VM): R1c at
+Step 1's check with the two origins, reading ids 1 and 65535 and the records
+`true` and `false`; `E357`'s Q20 first. Any other reading stops the run.
+
+**Size.** Step 1's defs unchanged (one argument per call), its check root
+two `hop-table-dialed` reads more. Step 3 grows by about 6
+lines (the fresh table's connect and accept and two reads), the judge by
+about 4 (two pins, M15).
+
+**Prior art.** `E357` §17's pins: go-libp2p takes a connection's direction
+from the caller that made it and stores it on the connection (LP2PSWARM:367,
+:378; LP2PSWDIAL:616, FD-248; GOP2PUPG:146-147, :168, FD-251), and kad-dht
+admits to its table only peers it queried (KADDHTGO:608-609, FD-247). This
+module is go-libp2p's dial and accept paths: each passes its own direction.
+No new fork; Tor's per-channel direction stays unpinned and owed, as §17
+says.
+
+**Residue.**
+
+1. The catalog row (`docs/elements/catalog.md:810`) still says
+   `node-link-stream at slot false` and `at slot true`; a re-spell to the two
+   origins for the session. The ledger row (`docs/elements/ledger.md:632`)
+   names neither.
+2. `E408`'s SPEC carries the census with this SPEC's one site.
+3. `E397`'s R1 rests on these two origins (its §9); its own revisit.
+
+## 12. SPEC re-audit, 2026-11-22: SN-75's amendment
+
+`pipeline-audit` at SPEC level, text only, over §11 and the lines it lists,
+against `E357` SPEC §17 and §18 (`:1683` to the end) and its Step 1 (`:186`,
+`:193`, `:198`). No probe, no `pack.py` bundle.
+
+- **Citation truth.** Each in-place line carries the change §11 names:
+  `:89`, `:105`, `:157`, `:188`, `:193`, `:198`, `:226`, `:241`, `:305`,
+  `:325`, `:457-458`. `E357` SPEC `:186` holds `nl-stream`'s `(dialed Bool)`,
+  `:193` the stream maker taking `(StreamOrigin node-link-crypto-form)` and
+  the tether maker `(slot Bool)`, `:198` `hop-table-dialed` as a reader for a
+  module outside the three. The catalog row `:810` and the ledger row `:632`
+  read as residue 1 says. FD-247, FD-248 and FD-251 exist
+  (`records/findings.md:6920`, `:6932`, `:6971`). FIX: §12's own span into
+  `E357` read `:1683-1880`; that file runs to `:1884`, so it now reads to the
+  end.
+- **Code-forces honesty.** No shape re-decided: the origin of each call is
+  `E357` §17's caller table, read against what each def holds (a connected
+  `Sock`, an accepted `Sock`). Step 0 (`:157`) confirms `hop-table-dialed`,
+  which E1 calls, and the subject rule (`:226`) admits it.
+- **Plan sizing.** Step 1's defs change one argument per call, Step 3 adds
+  one table to `spt-establish`; each step stays one commit, the leaves'
+  build-rule note holds. FIX: §11's size read Step 1 unchanged; its check
+  root reads two records more, now said.
+- **Gate soundness.** M15 changes E1's record reading and nothing else: the
+  local range is shared by redial and accept (`E357` SPEC `:193`), so the id
+  holds and E2's refusal at `next-local` 9223372036854775807 holds; RT1 and
+  §7's rows read no record. M9 and M10 red E1 on id and record and E2 on the
+  wrong counter, their pinned sets unchanged. §6 (`:465`) and §8 (`:735`)
+  still say "the slot arguments" in their owed probes; they are records of
+  their runs, and §11's probes owed supersede them.
+- **Residue.** `E357`, `E397` and `E408` are minted; the catalog re-spell is
+  named for the session.
+
+Two FIXes, no FLAG. **PASS**; the status stays `blocked` on
+`syscall-custody/SC10` and `--mark audited` is not run. `E357`'s Q20 is owed
+before Step 1's check.
