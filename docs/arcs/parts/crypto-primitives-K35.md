@@ -6,7 +6,7 @@ kind: law
 origin: new
 req: 4, 6, 8
 status: audited
-updated: 2026-11-22
+updated: 2026-11-23
 ---
 
 # crypto-primitives/K35: the derivation hierarchy
@@ -207,7 +207,7 @@ held nodes' subtrees beyond a bound of the form
    draw is `K18`'s. ⚑ **AMENDED 2026-10-04 against FD-98 (`records/findings.md:3680`), as `E215`'s law 4 applies it (`docs/arcs/parts/crypto-primitives-K18.md:294`).** This condition and the law (`:199`) took the root at 256 bits of min-entropy and named no conditions. A seeded 32 B draw carries 256 bits under the canonical profile's kernel conditions, which `E215`'s law 4 states and the target declares to `K13`, on BSI's measurement (KEBSIRNG:4134, :4138-4141, :4385-4396). A profile that relaxes them takes the 256 bits on trust in the CPU, the bootloader or a hardware RNG (KERANDOMC:813-814, KEHWRNGC:46), each credit meant as a bit of min-entropy (KELINMIN:31). LIM-26 (`records/lenses/limits.md:355`) holds what neither profile refuses: another process's early read of the kernel generator lowers the root to 136 bits (KEBSIRNG:3205, :3210), the root's term in the bound reads `q2^−136`, and every node lies below it. RFC9861:1022-1025 still carries the absorption: the sponge takes the root as it is, at whatever min-entropy it has.
 2. **C2, one call per edge.** Each edge is one call of `E206`'s `derive` at 24
    rounds and capacity 512, so the flat sponge claim covers it
-   (KECCAKREF:256-261). ⚑ *2026-11-22, CP-89: `derive` is key-free, label, key bytes and context in, `Bytes` out, in `crypto/keccak-sponge`; `derive-node` and `derive-key` in `crypto/keyix` read the parent's bytes and wrap the result (§7 item 2).*
+   (KECCAKREF:256-261). ⚑ *2026-11-22, CP-89: `derive` is key-free, label, key bytes and context in, `Bytes` out, in `crypto/keccak-sponge`; `derive-node` and `derive-key` in `crypto/keyix` read the parent's bytes and wrap the result (§7 item 2).* ⚑ *2026-11-23, CP-104: the parent and the result are `Bytes32`, a 32 B record only the sponge module builds, and the context stays `Bytes` (§10).*
 3. **C3, distinct inputs per parent.** Under one parent no two children share
    `(u, x)`, a `Node` child and a `Key` child counted alike, so each label yields one kind (the edge table's last column but one). `E207`'s encoding is prefix-free (`docs/arcs/parts/crypto-primitives-K23.md:164-168`),
    so distinct pairs give distinct inputs, and SPONGEFUNCS:569-572 makes them
@@ -288,7 +288,7 @@ extension, put to the author as a question. ⚑ *2026-11-22, CP-90: ruled (b), w
   `| E<NN> | **The derivation hierarchy: a key held by an attacker reveals nothing about a key outside its subtree.** Each edge is one SHAKE256 call at capacity 512 over label, parent key and framed context; under one parent no two children share a label and context; a node that derives is a Node and never keys a keyed module, and a leaf is E214's Key and never derives, both indexed by E214's KeyIx path. A closed-set instance field rides in the label and a run-time one in the context. The bound is the keyed sponge's PRF bound summed over the tree's nodes, under the flat sponge claim; the case of held inner nodes is cited once pinned. | law | OURS | Not built | keyed sponge as PRF, SPONGEFUNCS §3.1.2 and §6.6.3; tree-based re-keying, Abdalla and Bellare, FARFREKEY Theorem 3.1 | SH |` ⚑ *2026-11-22, CP-90: replaced by §8 item 7; the minted row at `docs/elements/catalog.md:665` predates the serial edge.*
 - **Ledger row:**
   `| E<NN> | keytree | design | the derivation hierarchy: Node beside E214's Key over one KeyIx path, derive-node and derive-key, the edge table, the d-stage and d-epoch arms, the context-field rule, and the five conditions with their gate | E206, E207, E214 | SH |` ⚑ *2026-11-22, CP-90: replaced by §8 item 7 (`docs/elements/ledger.md:487`).*
-- **The gate**, one phase, each check with the mutant it convicts: ⚑ *2026-11-22, CP-90: checks 7 to 12, the serial edge's, in §8 item 6.*
+- **The gate**, one phase, each check with the mutant it convicts: ⚑ *2026-11-22, CP-90: checks 7 to 12, the serial edge's, in §8 item 6.* ⚑ *2026-11-23, CP-104: check 13, the width, in §10 item 6.*
   1. **reproduce:** a key derived twice from one parent under one label and
      context is byte-identical (requirement 4). Mutant: a counter or a draw
      inside `derive`.
@@ -358,12 +358,12 @@ scratchpad's `K35-revisit/`.
    defining module build a kept type, a `Node` module importing `keyix`
    closes a cycle, and `K36` asks `N54` for no form that lets a kept
    constructor reach another module (CP-82). `Node` is
-   `(data Node ((i KeyIx)) (node (nb Bytes)))`, `node` kept, its field ⚑ *2026-11-22, from the `E216` SPEC audit: no type here holds a node at 32 B; derived nodes are 32 B only because `derive` reads 32 B, and `with-root` takes root `Bytes` of any length. The 32 B hold is owed, shared with `E206` step 5's wait.*
+   `(data Node ((i KeyIx)) (node (nb Bytes)))`, `node` kept, its field ⚑ *2026-11-22, from the `E216` SPEC audit: no type here holds a node at 32 B; derived nodes are 32 B only because `derive` reads 32 B, and `with-root` takes root `Bytes` of any length. The 32 B hold is owed, shared with `E206` step 5's wait.* ⚑ *2026-11-23, CP-104: the hold is a type. `nb`, `Key`'s `kb` and `Ratchet`'s `rb` are `Bytes32`, and `with-root` takes `Bytes32`, so a 33 B root is refused where its bytes are parsed, before any `Node` exists (§10 items 1 and 3).*
    `Key`'s field type, which `KC17` replaces for both.
 
 2. **The import direction.** `crypto/keccak-sponge` holds the SHAKE256 call as
    a key-free `derive`: a `DeriveUse`, the parent's bytes and the context in,
-   `derive-bits u / 8` bytes out, 32 B for every arm. `crypto/keyix` imports
+   `derive-bits u / 8` bytes out, 32 B for every arm. ⚑ *2026-11-23, CP-104: this left the parent at any length, and `K23`'s encoding is injective only at a fixed 32 B parent (`docs/arcs/parts/crypto-primitives-K23.md:411-424`). Read `(-> (w u DeriveUse) Bytes32 Bytes Bytes32)`: a `Bytes32` parent, a `Bytes` context, a `Bytes32` result, with no length check inside `derive` (§10 items 2 and 4).* `crypto/keyix` imports
    `crypto/keccak-sponge`; the sponge imports no `keyix`. `derive-node` and
    `derive-key` each case the parent in `keyix`, make one call, and build the
    child at `(kd i d)` in `keyix`. The rules in force decide it:
@@ -508,7 +508,7 @@ through the resolve-and-compile script in the session scratchpad's
      linear byte field could not feed the sponge's `derive` at all. Probe u1,
      the token form, loads and exits 0, and only `keyix` builds or cases `rt`. ⚑ *2026-11-22, DESIGN re-audit (§9): once `N54` lands. Today every constructor leaves its module (GAP-28): probe x1, from a second module, cases `rk`, keeps `rb`, builds `(rk rb rt)` twice and steps one parent twice, and loads and exits 42. `RTok` makes the record linear, and only kept constructors make `rb` unreadable.*
      `KC17` replaces `rb`'s type for `Key`, `Node` and `Ratchet` together (§7
-     item 1). Once that carrier is itself at quantity 1, `rb` carries the
+     item 1). ⚑ *2026-11-23, CP-104: `rb` is `Bytes32` in the record at `:486` (§10 item 3), and `KC17`'s carrier, when it replaces the three fields, states the 32 B in its own type.* Once that carrier is itself at quantity 1, `rb` carries the
      linearity and `RTok` goes, and `ratchet` then reads the parent through
      the carrier's own reader, which is `KC17`'s to state, as it is for
      `Node`'s many children.
@@ -779,3 +779,169 @@ minted, so no flip runs, and it keeps its number (`docs/decisions/decision-work-
   - `KC18`: `ratchet` and `ratchet-end` shred.
 - Open `K35-R2` as a research row.
 - Then `design-to-spec` for `E216`.
+
+## 10. Revisit, 2026-11-23: the parent's width, against `K23` §7 (CP-104)
+
+The trigger is `docs/arcs/parts/crypto-primitives-K23.md` §7 item 8
+(`docs/arcs/parts/crypto-primitives-K23.md:411-446`), CP-95 in
+`records/crypto-primitives.md:868`. `K23`'s injectivity argument assumes every
+field before the last has a length its label fixes or is framed; under every
+`DeriveUse` arm the parent is a fixed, unframed 32 B field; a 33 B parent
+`p || c0` with context `c1…` gives the input of the 32 B parent `p` with
+context `c0 c1…`. It left one question here: whether the 32 B is a run-time
+refusal inside `derive` or a width the parent's type carries. Verdict AMEND.
+Shape B, the import direction of §7 item 2 and the law stand; the parent's
+type changes, and with it the byte field of `Node`, `Key` and `Ratchet`.
+
+1. **What can carry a width today.** Read on HEAD 2026-11-22.
+
+   | candidate | what it is | carries a 32 B parent? |
+   |---|---|---|
+   | `(Bits n)`, `E245` and `E247` | a machine word at an admitted literal width, 64 and 32 (`docs/elements/catalog.md:676`, `:678`); both SPECs `audited`, unbuilt (`docs/elements/ledger.md:498`, `:500`) | no. A 256-bit parent is four words, and the sponge absorbs it as bytes after a 4 or 5 B label, off every word boundary |
+   | `refine` | a constraint on an `I64` value (`lib/typing/refine.chiral:13-17`, `lib/typing/kernel.chiral:34`) | no. It states a number's range and cannot name a `Bytes` value's length |
+   | `E259`'s indexed carriers | `(Arr A n)` and `(Harr n)` hold their length by the buffer library's trust root (`lib/memory/buf.chiral:9`, `:37-38`); a byte buffer freezes to unindexed `Bytes` (`:68`), and a buffer filled from `Bytes` copies the shorter of the two (`:76-77`) | no. A byte width does not survive the freeze, and the copy truncates a 33 B input in silence |
+   | `E214`'s `(Key i)` and this design's `Node` | `(key (kb Bytes))` (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:157`), `nb` the same (`:361`) | no. The constructor fixes the index and no length |
+   | a record whose constructor only its module builds, built by a total parse | `E246`'s form: `Otk`'s length an index, each generator refusing bytes of another length (`docs/elements/specs/E246-one-time-key-key-material-SPEC.md:85`, `:269-271`) | yes, probes 1 to 4 |
+
+2. **The probes.** Four scratch programs in the session scratchpad's
+   `k35-rev/`, run by `bin/chirality run` on HEAD, `Bytes` real and a stand-in
+   `derive` that slices 32 B out of label, parent and context.
+
+   | probe | form | result |
+   |---|---|---|
+   | 1 | `(data Bytes32 () (b32 (bb Bytes)))`; `bytes32-of` refusing any length but 32; `derive (-> (w d DU) Bytes32 Bytes Bytes32)`; a 32 B and a 33 B input through the parse | exits 165: the 32 B parent derives a 32 B result (32), the 33 B input is refused naming its length (100 + 33) |
+   | 2 | probe 1's `derive` handed a bare 33 B `Bytes` as the parent | `load: type mismatch` |
+   | 3 | the indexed twin, `(data Wid ((n I64)) (wid (wb Bytes)))`, `derive` over `(Wid 32)`, a literal index in the signature | exits 165, so a literal width index loads and lowers |
+   | 4 | probe 3 with the parse at 33 and its `(Wid 33)` handed to `derive` | `load: type mismatch` |
+
+   Both forms carry the width. The record is unindexed because one width
+   serves every arm: `derive-bits` reads 256 at every `DeriveUse` arm
+   (`docs/elements/specs/E207-domain-separator-SPEC.md:102-104`, C5), so an
+   index would state nothing the name does not. `Otk` carries `n` because it
+   serves several lengths.
+
+3. **The decision.** The parent's width is carried by its type. One record
+   in `crypto/keccak-sponge`, its constructor kept under `N54`:
+
+   ```
+   (data Bytes32 () (b32 (bb Bytes)))                        ; b32 kept
+   (data B32Of () (b32-ok (v Bytes32)) (b32-len (got I64)))
+   (def bytes32-of (-> Bytes B32Of) …)                       ; the one parse: blen = 32 or b32-len
+   (def b32-bytes (-> Bytes32 Bytes) …)                      ; the reader
+   (def derive (-> (w u DeriveUse) Bytes32 Bytes Bytes32) …)
+   ```
+
+   Two defs build `b32`: `bytes32-of`, after its compare, and `derive`, over
+   its own 32 B read. A wrong-width parent cannot be written: a `Bytes` at
+   the parameter fails to load (probe 2), and a `Bytes32` holds 32 B by
+   construction. The compare runs once, where unsized bytes enter, and reads
+   a public length. The type sits in the sponge module because `derive`
+   builds its result; a kept constructor in any other module would leave
+   `derive` returning `Bytes` and `keyix` parsing a length it already knows.
+   The sponge's imports do not change, so row 7f's pin holds
+   (`docs/elements/specs/E206-keccak-sponge-SPEC.md:374`), and `Bytes32` has
+   no `KeyIx` parameter, so `E214`'s census reads it as neither key nor
+   indexed type (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:263-265`).
+
+4. **Every parent gets its width the same way.**
+   - `Node` is `(node (nb Bytes32))`, `Key` is `(key (kb Bytes32))`, and
+     `Ratchet` is `(rk (rb Bytes32) (1 rl RTok))`. §7 item 1 already gives
+     the three one field type, which `KC17` replaces together.
+   - `derive-node`, `derive-key`, `derive-ratchet` and `ratchet` pass the
+     parent's field to `derive` and store its result with no conversion.
+     The context stays `Bytes`: it is the last field, `K23`'s free one.
+   - `with-root` takes `Bytes32`. A root of 31 or 33 B is refused by
+     `bytes32-of` where its bytes are parsed, before any `Node` exists.
+     `K23` placed that refusal at the first derivation
+     (`docs/arcs/parts/crypto-primitives-K23.md:444-445`).
+   - `key-bytes` returns `Bytes32`, so `E244`'s commitment block, `derive`
+     under `d-commit` over a leaf's bytes (`docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:213`),
+     takes its parent with no parse. A keyed module reads a key's bytes
+     through `b32-bytes`.
+   - **`KC17`'s condition.** Its carrier, when it replaces `Bytes32` in the
+     three fields, states the 32 B in its own type, or its opener returns a
+     `Bytes32`. A carrier generic over lengths does neither.
+
+5. **No length check inside `derive`.** It is removed, because it is
+   unreachable. Every `Bytes32` is built by `bytes32-of` or by `derive`, so a
+   check on the parent never fires, no fixture can reach it, and no mutant
+   that drops it can be convicted. A forged `(b32 b33)` from another module
+   loads today, the GAP-28 hole x1 measured for `rk` (§9), and `E206` step 1,
+   so step 5, already waits on `N54`
+   (`docs/elements/specs/E206-keccak-sponge-SPEC.md:131`), so `derive` lands
+   with `b32` kept. The gate convicts the builders the hold rests on; these
+   rows are `E206`'s check 6:
+   - **a, the parse:** `bytes32-of` over 32 B returns `b32-ok`, over 31 B and
+     33 B `b32-len` naming 31 and 33. Mutant: the compare dropped.
+   - **b, the result:** `derive`'s result, read by `b32-bytes`, is 32 B at
+     every `DeriveUse` arm and field value. Mutant: `derive` squeezing 33 B.
+   - **c, the parameter:** a `Bytes` at `derive`'s parent fails to load
+     (probe 2). Mutant: the parameter widened to `Bytes`, under which the
+     fixture loads.
+   - **d, the builders:** a signature walk over the sponge's extent finds
+     exactly two defs whose result holds `Bytes32`, `bytes32-of` through
+     `B32Of` and `derive`. Mutant: a third def from `Bytes` to `Bytes32`. A
+     body that builds `b32` inside another def is outside a signature walk,
+     as bodies are outside `E214`'s census
+     (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:315-317`).
+
+   A new `DeriveUse` arm reading other than 256 bits breaks `derive`'s
+   result type, and is a revisit trigger for this item and for C5.
+
+6. **The gate, check 13, width:** `with-root` handed `Bytes` fails to load,
+   and so does a `Node`, `Key` or `Ratchet` field given `Bytes` inside
+   `keyix`; a 31 B and a 33 B root reach `b32-len` and open no tree; T2's
+   and T9's parents enter through `bytes32-of`, and their pinned bytes do
+   not move. Mutant: `Node`'s field and `with-root`'s argument back to
+   `Bytes`, under which a 33 B root opens a tree whose first derivation
+   collides with a 32 B root's.
+
+7. **The order.** `keyix` imports `crypto/keccak-sponge` from `E214` step 1,
+   where `Key` is declared, and no longer first at `E216` step 2. The
+   declarations need only prelude's `blen`, so `E206` can land them as the
+   module file's first commit, ahead of its step 1, and `E214` step 1 then
+   waits on that commit and on nothing of Keccak. Which commit carries them
+   is the `E206` SPEC's.
+
+8. **Owed in other files. None is edited here.**
+   - `docs/elements/specs/E206-keccak-sponge-SPEC.md`:
+     - `:604-606`: `derive` is `(-> (w u DeriveUse) Bytes32 Bytes Bytes32)`; "both `Bytes`" and "as `Bytes`" go.
+     - `:608`: it absorbs the parent's 32 B read out of its `Bytes32`.
+     - `:613`: the ⚑'s open form is answered, the typed parameter; no refusal arm inside `derive` and no framing; step 5 no longer waits on this revisit; the row it promised is rows a to d of item 5.
+     - `:614-617`: `derive`'s domain reads `DeriveUse`, `Bytes32`, `Bytes`, and `keccak-sponge-guar` stays `nil`.
+     - `:623-625`: check 6's fixture builds its literal parents through `bytes32-of` and reads results through `b32-bytes`; rows a to d join it.
+     - a line naming the commit that declares `Bytes32`, `B32Of`, `bytes32-of` and `b32-bytes`, item 7.
+     - `:823-827`: the re-audit's "The parent's 32 B" bullet is discharged by CP-104.
+   - `docs/elements/specs/E216-derivation-hierarchy-key-held-by-SPEC.md`:
+     - `:86`: the sponge row's (b) is discharged; `nb` and `rb` are `Bytes32`, `with-root` takes `Bytes32`.
+     - `:102-103`, `:138-141`, `:190-193`, `:296`, `:409`, `:499-501`: drop the wait on "the parent's 32 B hold"; `derive` is over `Bytes32`.
+     - `:155-157`: `(data Node ((i KeyIx)) (node (nb Bytes32)))`.
+     - `:161-162`: step 1 rests on the commit declaring `Bytes32` and on `keyix` importing the sponge from `E214` step 1.
+     - `:173`: the import is already in place from `E214` step 1.
+     - `:176-180`: each def passes the parent's `Bytes32` to `derive` and builds the child from its `Bytes32` result.
+     - `:185-186`, `:278`: the bytes cross into `derive` as `Bytes32`; the secrecy still rests on row 7f and `keyix`'s choice of callee.
+     - `:210-213`, `:313-317`: T2's and T9's parents through `bytes32-of`; pinned bytes unchanged.
+     - `:264`: `(rk (rb Bytes32) (1 rl RTok))`.
+     - `:485-490`: "No type holds a root at 32 B" is replaced: `Bytes32` holds every root, node, chain and leaf at 32 B; a root of another length is refused by `bytes32-of` before `with-root`; a forged `b32` loads until `N54`, as nr2 forges a `Node`.
+     - `:540-541`, `:610-614`, `:652-653`: answered by CP-104.
+     - a row for check 13, item 6, with its mutant.
+   - `docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md`:
+     `:157-158`, `Key`'s field and `key-bytes`'s result `Bytes32`, and step 1
+     imports `crypto/keccak-sponge`; `:183-185`, `with-root` over `Bytes32`;
+     `:268-273`, the byte reader is the one def from a key alone to
+     `Bytes32`, and the result rule's exception reads it so.
+   - `docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:213`:
+     `K` is `key-bytes`' `Bytes32`, the block read through `b32-bytes`.
+   - `docs/elements/specs/E246-one-time-key-key-material-SPEC.md:269-271`:
+     `otk-derive` reads `b32-bytes` of `key-bytes`; its length compare stays.
+   - `docs/arcs/parts/crypto-primitives-K23.md:432-446`: the form is the
+     typed parameter, and a root of another length is refused at its parse.
+   - `key-custody/KC17`: item 4's condition.
+
+**Prior art.** Cryptol types a value as a sequence of fixed length,
+`[n]` (HXCRYPTOL:31, :336-337), and Jasmin's X25519 ladder states in its
+type that it reads and returns 64-bit arrays of size 4 (JASMINCCS:1336-1339),
+a 256-bit value's width in the signature. Both carry the length as an index
+the checker computes. This tree has that form for words and word arrays and
+none for a frozen byte string (item 1), so the width rides in a record built
+only by its parse, `E246`'s form. No query ran.
