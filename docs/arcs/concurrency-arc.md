@@ -262,3 +262,11 @@ remaining inputs are the clock crossing and a descriptor projection (CN-04).
 Four author calls stand at `records/author-calls.md:752-755`; the roster row
 for the scheduler opens once `:752` is ruled. `.planning/ASYNC-PLAN.md` holds
 the proposed lesson order for the author to build it. `:755` ruled (b) 2026-11-22: the task table holds the `Sock` handles and builds its pollfd cell at the TAL floor, so no `sock-fd` projection exists.
+
+## Roster, row added 2026-11-22
+
+Registered by the lowering-and-emit session on the author's ruling at `records/author-calls.md:804` (a), for this lane to take.
+
+| row | what | group | kind | origin | req | state | element |
+|---|---|---|---|---|---|---|---|
+| `concurrency/CC12` | a stackful task in the cooperative scheduler: a task pauses in the middle of a call chain and resumes later, on its own stack, through `lowering-and-emit/LE65`'s checked switch (a suspended context and a stack region, each used once, every fresh stack guarded by a gap sized to the image's largest frame). The switch's first consumer (`:804` ruled (a)); where the scheduler lives is still `:752` | scheduler | port | connect | 1 | open | `unminted` |

@@ -507,3 +507,5 @@ Held by question 9, and by the row's blocking condition, `LE56` minted.
   `CM15`; [[arcs/enforcement-arc]] `N15`, `N30`.
 
 Every `E#` named here is minted. The consumer row and the bank shard are owed.
+
+⚑ *2026-11-22: question 9 ruled by the author, (a) (`records/author-calls.md:804`): stackful contexts, first for a stackful task in the cooperative scheduler, consumer row `concurrency/CC12`. `LE56` is unblocked by `:788`; this design mints after `LE56`.*
