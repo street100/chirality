@@ -1869,6 +1869,23 @@ LOCK bin/chirality-bin: 294b32ac for E176 steps 1-2 (SPEC `ba3ce26d`, Phase 115)
 5ac3cc62 note: records/lenses/problems.md holds two different PRB-232 rows (the A2 grade at :3050, the syscall map at :3059), from other sessions; whoever owns the later one renumbers it. PRB-233 (direct's three meanings) opened from here.
 **5ac3cc62: `LE78` audited PASS (5 fixes) and minted `E377` (two registers tied to one subject's length read as one, the tie class's transitive closure; builds after E369). NEXT: its SPEC.**
 
+## Robo-synth track, PAUSED 2026-11-21
+
+Opened and paused the same day on the author's word: *"its not time for this
+today i just needed to not lose it"*. Nothing designed, nothing dispatched, no
+agent live.
+
+- goal: `docs/goals/robo-synth.md`, eight conditions.
+- arcs: `docs/arcs/audio-dsp-arc.md` (`WV1` to `WV14`), `docs/arcs/voice-arc.md`
+  (`VO1` to `VO13`), `docs/arcs/synth-tui-arc.md` (`UI1` to `UI12`), and row
+  `file-types/K10`.
+- session reasoning: `.planning/wip-2026-11-21/robo-synth-session.md`.
+- resume with `element-design` on `audio-dsp/WV1` (every back-edge in that arc
+  runs to it), and a `research` run for `voice/VO1`, `VO2` and `VO10`, which
+  needs no audio floor.
+- outside this lane: `tool-authority/TA16` and `terminal/TM7`, `TM3` are owned
+  by their arcs; this track consumes them.
+
 **74287982: party/socket ruled (a), 2026-11-22 (`records/author-calls.md:793`): a party is the mark of its key, a socket the mark of (party, service). `SN23` merged into `SN16` in the roster. Owed, in this lane: a `revisit` of `.planning/REACH-MODEL.md` retiring `Seal` as a party's address (`:682`, `:724`; the seal stays `E258`'s), `docs/arcs/parts/shrednet-SN41.md` question 10 marked ruled, and `SN39` (the `K5`/`K28` boundary) designed before `SN16` is specced, now carrying the party and socket kinds.**
 **5ac3cc62, 2026-11-22:** the stale empty `.git/index.lock` (2026-11-21 08:24, no git process) removed so commits could resume. E360 revisited twice: LE-30 (AMEND, a killed Phase 158 left a root:4242 2755 launcher on the root; install now on a tmpfs in its own mount and pid namespaces) and LE-31 (HOLDS, no self-installed filter; the cell's memfd_secret rule instead). E359 revisited (UP-04: prctl by argument, two exec continues; UP-05: memfd_secret continued once) and audited (`b4998b9d`, the unotify race closed). `UP24` audited PASS (14 fixes) and minted `E378`. E377 SPEC drafted (`68b629df`), under audit. Owed: UP-04's manifest constants stay residue on E360. NEXT: E378's SPEC.
 
@@ -1934,7 +1951,7 @@ Supersedes the 2026-10-15 (late) block for direction; its build order and "Added
 
 **Needs the enforcement lane:** `enforcement/N54` (a module keeps its constructors) is open with no design and holds the sponge's state, the one-time key, the keyed snapshot and `shrednet/SN44`.
 
-**74287982, 2026-11-22 evening, shrednet lane, resume here (supersedes the close-of-day block above where they differ):** builds run on shredtower through `tools/contain/remote.sh` (delegated cgroup installed by the author). E339 built and released (`3e3f3f2c`). Since: SN20 minted E405 (SPEC Phase 189, audited); SN18/E381 revised for FD-247 (no peers-heard fall-through for a joined party, dialed-only hear), SN-57 (summary hear bounded) and SN-60 (failed-route record, `hop-table-fail`, room 256); SN24/E404 gained the guess cap (FD-246); SN29/E403 the halving backoff, per-row share and growing deadline (FD-248, FD-250); SN17/E391 the parole-mode precedent and route-form failure report (FD-249). Records through SN-65, findings through FD-250. New roster rows SN50 (designed; DESIGN audit BLOCKED on `records/author-calls.md:827`, the redial uid) and SN51 (open). Open author calls in this lane: `:815` (R10's operations; session proposes a floored divide by a count plus <=, min, max, no Fix x Fix), `:818` (two-device observation; session proposes a deferring step against shredtower), `:827`. Owed: an FD pinning ssh_config(5) and libp2p's dial check for `:827`; SN50's owed SPEC carries (E357 nl-stream dialed record, SN18 hear, E403 relink arm, E379 stream column) once `:827` is ruled; E381 G9/G13 descriptor cost measured at its first build. Next build turn is 294b32ac's E176, then 5ac3cc62's E384.
+**74287982, 2026-11-22 evening, shrednet lane, resume here (supersedes the close-of-day block above where they differ):** builds run on shredtower through `tools/contain/remote.sh` (delegated cgroup installed by the author). E339 built and released (`3e3f3f2c`). Since: SN20 minted E405 (SPEC Phase 189, audited); SN18/E381 revised for FD-247 (no peers-heard fall-through for a joined party, dialed-only hear), SN-57 (summary hear bounded) and SN-60 (failed-route record, `hop-table-fail`, room 256); SN24/E404 gained the guess cap (FD-246); SN29/E403 the halving backoff, per-row share and growing deadline (FD-248, FD-250); SN17/E391 the parole-mode precedent and route-form failure report (FD-249). Records through SN-65, findings through FD-250. New roster rows SN50 (designed; DESIGN audit BLOCKED on `records/author-calls.md:827`, the redial uid) and SN51 (open). Open author calls in this lane: `:815` (R10's operations; session proposes a floored divide by a count plus <=, min, max, no Fix x Fix), `:818` (two-device observation; session proposes a deferring step against shredtower), `:827`. Owed: an FD pinning ssh_config(5) and libp2p's dial check for `:827`; SN50's owed SPEC carries (E357 nl-stream dialed record, SN18 hear, E403 relink arm, E379 stream column) once `:827` is ruled; E381 G9/G13 descriptor cost measured at its first build. Next build turn is 294b32ac's E176, then 5ac3cc62's E384. ⚑ From `K4`'s revisit (CP-80, 2026-11-22): once `N54` keeps the sponge's constructors, the gate's checks 1 to 5 have no route to the unlabelled root state, since KATSHAKE256 carries no label and `start` always absorbs one. `N54`'s design owes the sponge's own judge a route, the way `decision-pin-digest` §8 gives the hash's judge one.
 
 **Returned 2026-11-22.** `K4` revisit: AMEND, CP-80. `E242` clears refusal 1 (probed on `68b95881`: a state squeezed twice is refused at load); refusal 2 stands (an importer still forges a state); question 3 RESOLVED under `:675`; the part reads `draft`. Next: its DESIGN re-audit, then a revisit of the `E206` SPEC against CP-80, which stays blocked on `E331` and `N54`.
 
