@@ -64,6 +64,7 @@ arc's `goal` field as `UNWRITTEN`, and it is an author call.
 | [[goals/chirality-machine]] | stated 2026-10-01, unbuilt: no arc names it, two conditions sit on other goals' arcs, two with one half on the ownership track's arc, eight unopened | [[arcs/enforcement-arc]] and [[arcs/independent-judgment-arc]] for conditions 1 and 2, [[arcs/ownership-and-trust-arc]] for halves of 8 and 12 |
 | [[goals/ambient-primitives]] | stated 2026-11-08, unbuilt: one arc opened, eight conditions unopened | [[arcs/clock-arc]] |
 | [[goals/key-custody]] | stated 2026-09-30 and 2026-10-01, unbuilt: no arc names it, twelve conditions unopened, five leaning on rows of other goals' arcs | rows on [[arcs/crypto-primitives-arc]], [[arcs/native-protocol-arc]], [[arcs/memory-discipline-arc]] and [[arcs/custody-executes-arc]], and a collision with [[arcs/ownership-and-trust-arc]] `O14` |
+| [[goals/robo-synth]] | stated 2026-11-21, unbuilt and paused the same day: three arcs opened, condition 6 a row on [[arcs/file-types-arc]] | [[arcs/audio-dsp-arc]], [[arcs/voice-arc]], [[arcs/synth-tui-arc]] |
 | [[goals/memopts]] | stated 2026-11-22, a derivation: nine conditions, each a part of a condition of self-hosting (4, 5), emitted-speed (1, 2, 4, 6), local-ai (1) or enforcement (1, 2), and three of its own ruled at [[records/author-calls]] `:824` (checker-core requirement 3, lowering-and-emit requirement 4, emitted-speed requirements 2, 4 and 7); 20 of 77 elements built | [[arcs/memory-discipline-arc]], [[arcs/emitted-speed-arc]], [[arcs/checker-core-arc]], [[arcs/lowering-and-emit-arc]] |
 | [[goals/alarm-response]] | ruled 2026-11-22, unbuilt: one arc opened, holding all three conditions, each a part of a parent goal's condition | [[arcs/alarm-response-arc]] |
 | [[goals/chirality-os]] | stated 2026-11-19 as phase 2, opened 2026-11-22 by `records/author-calls.md:835`, unbuilt and not dispatched while phase 1's order stands: no arc names it, six conditions unopened, four citing rows on other goals' arcs for a part | [[arcs/syscall-custody-arc]] and [[arcs/lowering-and-emit-arc]] for conditions 2 and 6, [[arcs/ownership-and-trust-arc]] for halves of 1 and 4, [[arcs/key-custody-arc]] for halves of 3 and 4, [[arcs/display-calculus-arc]] for 5's calculus |
@@ -240,6 +241,19 @@ the clock and the environment as porttypes. It is separate from
 [[goals/enforcement]], whose P1.e checks that authority arrives as a parameter
 and claims nothing about what the value is or whether a consumer can use it
 without a wrapper.
+
+[[goals/robo-synth]] was stated by the author 2026-11-21 and is an author call:
+a robot synth where any synth the person builds becomes a voice, by formant
+synthesis, driven from a TUI. It says so in its own first section. No tracked
+text claimed audio before it; [[target-tomodachi]] excludes audio for that one
+target only. Three standing goals sit close and none claims it.
+[[goals/display]] claims every surface drawn from one typed value, and its
+condition 5, a frame as a function of state and time, names pictures and no
+sound. [[goals/ambient-primitives]] claims a typed home for every fact read from
+outside, the clock first, and a sample clock would consume it. [[goals/local-ai]] claims the cockpit scriba is, and this
+goal reuses scriba's terminal floor for a different program. Its three arcs
+opened the same day, and the author widened condition 3 to recordings before
+any of them existed.
 
 [[goals/memopts]] was opened 2026-11-22 at the author's request and is a
 derivation. Conditions 1 to 9 are each a part of a standing goal's condition,
