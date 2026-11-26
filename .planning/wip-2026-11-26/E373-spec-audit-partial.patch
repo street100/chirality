@@ -1,0 +1,172 @@
+diff --git a/docs/elements/specs/E373-captured-child-stream-accumulates-linear-SPEC.md b/docs/elements/specs/E373-captured-child-stream-accumulates-linear-SPEC.md
+index a621233f..5d04eefe 100644
+--- a/docs/elements/specs/E373-captured-child-stream-accumulates-linear-SPEC.md
++++ b/docs/elements/specs/E373-captured-child-stream-accumulates-linear-SPEC.md
+@@ -16,6 +16,8 @@ updated: 2026-11-19
+ Read at HEAD `4f8055b0`, 2026-11-19, by reading alone; nothing was compiled or run.
+ `git status --short lib/` is empty there. The design is audited PASS at `1adffa17` and
+ minted at `595181dc`; `tools/pack/pack.py E373 --spec` printed E373's own bundle.
++Audited at `1c63679e` by reading alone; no `lib/` or `tools/test/` file a step here
++cites moved between the two but `run-tests.sh`, outside the lines cited.
+ 
+ Every `lib/` line cited here is one a build ahead of this one may move. Step 0 re-takes
+ each by name.
+@@ -79,6 +81,7 @@ each by name.
+ | `sys.chiral:1550-1558` `nb-drain`, `:3159` | dead, deleted with its entry | no caller in `lib/`, `prog/` or `tools/` (grep 2026-11-19); `E349` SPEC anchors on it (`:240`, `:506`) | agrees: the span and one `cons` line go, one `)` from the list's close |
+ | Phase 100's needles, `tools/test/run-bounded.sh:157-170` | rows beside Phase 100 (design `:243-245`) | the eight needles sit in `nb-rb-tmo`, `nb-cmd-child`, `nb-rb-killall`, `nb-rb-cg`, `nb-rb-fire`, `nb-wait-end`, `nb-rb-parent` and `proc.chiral`, none in a def changed here; each mutant set runs all seven fixtures, and `prog/gate-run-bounded.chiral:225-235` pins eight red sets over them | **constrains**: the rows go in a phase of their own, below |
+ | `tools/test/apply-word.sh:147` | none | R6 compares a fixture's ELF under the pinned revision's binary and the promoted one byte for byte; `sys-lib` is linked whole into every image (`compile-emit.chiral:453`) | **constrains**: a step names step 2's commit there |
++| `tools/test/samples/e39/corpus.tsv` (Phase 58), `prog/gate-region-buffer.chiral:331` (Phase 61's `@Q@`) | none | the corpus holds each sample's `elf-sha256`, and `@Q@` pins `q_no_buffer`'s ELF hash; `E338` (`c0cdbb64`) and `E199` (`bc5a1a94`), each a `sys-lib` change, re-recorded the corpus and re-pinned `@Q@` in their promotion commits, with a dated note in the block at `gate-region-buffer.chiral:557-585` | **constrains**: step 2's commit carries both re-pins (audit, 2026-11-19) |
+ 
+ - **Constraints carried into §3:**
+   - `nb-rb-fill (st, off, cell, u)` holds the read, the advance and the close; both grow
+@@ -94,9 +97,19 @@ each by name.
+     line equal to its baseline. 168 to 170 are claimed; 171 is unclaimed in
+     `tools/test/run-tests.sh`, `docs/`, `records/`, `.planning/` and `tools/` at HEAD.
+   - The script carries `run-bounded.sh`'s `defedit`, `blob` and `build` (`:66-93`)
+-    under the same names, the per-script form `closure-dispatch.sh:56-75` also follows.
++    under the same names, the per-script copy `closure-dispatch.sh:56-75` also makes of
++    its `edit` and `edit_line`.
++  - **Size against the design.** The design's ~80 gate lines (`:263-271`) were rows in
++    Phase 100's harness. A phase of its own carries its own script and judge: about 490
++    lines at step 1 and 110 at step 4, against Phase 100's harness of about 730 for eight
++    rows (`run-bounded.sh` 175, `prog/gate-run-bounded.chiral` 311, `samples/e241/` 245).
++    No row is spare: `len` keeps R1 from passing on a capture that holds nothing, `bound`
++    is the design's 4N, `growth` its ratio, R2 and R3 its byte rows. The figures are upper
++    estimates; nothing shared exists to cut them, `judge.sh` aside.
+   - Phase 25's base revision moves to step 2's commit, a commit of its own.
+-- **Refusals:** none.
++  - Phase 58's corpus and Phase 61's `@Q@` move in step 2's commit.
++- **Refusals:** none. The design's gate was a sketch for the SPEC (§6, `:243-258`); its
++  placement in Phase 100 is the one point this SPEC changes, for the reason above.
+ 
+ ## 3. Change plan (ordered, commit-sized)
+ 
+@@ -107,9 +120,11 @@ each by name.
+   - **`E176` steps 1 and 2** (building now): step 1 edits `sys-linkage.chiral` and
+     `compile-emit.chiral`, not `sys.chiral`; no text here overlaps it. Its step 2 moves
+     Phase 25's pin; step 3 here reads `apply-word.sh:147` at its own base.
+-  - **`E371` step 1:** every hand-written no-default case gains a dead trap tail at emit,
+-    with no source change (`E371` SPEC `:75`); the three cases written here gain it too.
+-    Serial build only.
++  - **`E371` steps 1 and 2:** step 1 edits `lower.chiral`, not `sys.chiral`. Step 2
++    (`E371` SPEC `:188`, waiting on `N76` and `L9`) gives every hand-written no-default
++    case a dead trap tail at emit, with no source change (`:75`); the three cases written
++    here gain it too, and its count of 185 (`sys.chiral` 165) reads 186 (166) after step
++    2 here: three added, `nb-drain`'s one gone. Serial build only.
+   - **`E370`:** mutants in `tools/test/linear-mint.sh` over scratch `lib/` copies; no
+     `lib/` text here. Serial build only, if it promotes.
+   - **`E300`, if landed first:** every case and constructor written in step 2 takes its
+@@ -134,9 +149,12 @@ each by name.
+ - **Phase 171** re-grepped as `Phase 171`, `phase 171`, `run_phase 171` across
+   `tools/test/run-tests.sh`, `docs/elements/specs/`, `docs/arcs/parts/` and `.planning/`;
+   if taken at the base, the next free, stated in step 1's commit.
+-- **Byte-pinned phases:** re-grep `tools/test/*.sh` for a baseline revision whose ELF is
+-  compared byte for byte. At HEAD only Phase 25's R6 (`apply-word.sh:147`); `E187`,
+-  `E188` and `E256`'s base revisions compare behaviour.
++- **Byte-pinned phases:** re-grep `tools/test/*.sh`, `tools/test/samples/*/corpus.tsv`
++  and `prog/gate-*.chiral` for a baseline revision or an ELF hash. At HEAD three: Phase
++  25's R6 (`apply-word.sh:147`), Phase 58's `elf-sha256` column (`samples/e39/corpus.tsv`)
++  and Phase 61's `@Q@` (`prog/gate-region-buffer.chiral:331`), the set `E199`'s commit
++  (`bc5a1a94`) moved; `E187`, `E188` and `E256`'s base revisions compare behaviour. The
++  draft named Phase 25 alone (audit, 2026-11-19).
+ - **Host:** `/sys/kernel/mm/transparent_hugepage/enabled` reads `[madvise]` here; R1
+   assumes no huge page backs the arena (§4).
+ - **Baselines** from the saved suite baseline: the summary line and Phases 5, 25, 41,
+@@ -210,7 +228,10 @@ each by name.
+     nil)))`, `(ti-call 20 "nb-rb-fill" (cons 0 (cons 1 (cons 19 (cons 15 nil)))))`,
+     `(ti-ret 20)`. Its comment rewritten: the used count at state offset `off` + 88, a
+     full cell grown first, the read into the spare capacity. No blank line inside the
+-    def (M1's span).
++    def (M1's span). The test is strict on purpose: both arms reach `nb-rb-fill` with
++    c - u at least 1 (after a grow, max(4,096, 2c) exceeds u = c), so a return of 0 is
++    end of stream and never a count of 0; at `u <= c` a full cell would read 0 and close
++    with bytes unread, which R2's 4,097 row reads.
+   - After it, `nb-rb-grow-t`, `(ti-fn "nb-rb-grow" 2 12 …)`, (acc, u), called only at
+     u = c: `(ti-blen 2 0)`, `(ti-const 3 4096)`, `(ti-prim 4 (op-lti) 2 3)`,
+     `(ti-tcase 4 false …)`: arm 0 `(ti-bnew 5 3)`, `(ti-const 6 0)`, `(ti-call 7
+@@ -238,7 +259,10 @@ each by name.
+     90 (cons 25 nil))))`; `nregs` 90 to 92, two `)` at the routine's close.
+   - The state comment (`:1617-1625`): a 104-byte cell; 88 stdout's used count, 96
+     stderr's, each 0 until a read (E373).
+-  - `nb-drain-t` (`:1550-1558`) deleted with its blank line; `sys-lib`: `(cons
++  - `nb-drain-t` (`:1550-1558`) deleted, the blank line at `:1549` kept: no blank line
++    follows the def (`(def nb-argv-fill-t` is `:1559`), so dropping `:1549` would run
++    `nb-pool-close-t`'s span, `defedit`'s first blank line, into `nb-argv-fill-t`, and
++    `E349` anchors there; `sys-lib`: `(cons
+     nb-drain-t` removed, `(cons nb-sys-read-into-t` beside `nb-sys-read-t`, `(cons
+     nb-rb-grow-t (cons nb-rb-fill-t` after `nb-rb-stream-t`; the list's close two `)`
+     more net.
+@@ -251,15 +275,27 @@ each by name.
+   data the compiler links into what it emits, so `C1` carries the old runtime and the
+   first agreement is `C2 == C3`. Before promotion, with `CHIRALITY_COMPILE` naming the
+   new binary: Phase 171's base rows green (R1, R2, R3); Phases 5, 41, 59 and 100 at
+-  their baselines. Promote; one commit with `bin/chirality-bin`, pathspec only.
+-- **Size:** M (~+60, -10 in `sys.chiral`; +1 manifest).
++  their baselines. Promote. **Re-pins in this commit**, each read under the promoted
++  binary, the form of `E199`'s `bc5a1a94` and `E338`'s `c0cdbb64`: Phase 58's corpus
++  re-recorded (`tools/test/effect-row.sh --record`, `tools/test/samples/e39/corpus.tsv`),
++  hashes alone moving, names, verdicts and observations identical; Phase 61's `@Q@`
++  re-pinned in place (`prog/gate-region-buffer.chiral:331`) with a dated note at the
++  head of the block at `:557-585`, newest first. Both phases green after. The same
++  commit appends a ⚑ note to `E349`'s SPEC that `(def nb-drain-t TIFn`, its anchor at
++  `:240` and `:506`, is gone, and its six defs go after `nb-pool-close-t`'s span. One
++  commit with `bin/chirality-bin`, pathspec only.
++- **Size:** M (~+60, -10 in `sys.chiral`; +1 manifest; the two re-pins and a note).
+ 
+ ### Step 3: Phase 25's base revision names step 2's commit
+ 
+-- **Target:** `tools/test/apply-word.sh:147`, `E185_BASE_REV`'s default, and the note at
+-  the file's head (`:38-46`).
+-- **Change:** the default reads step 2's commit; `E373` joins the note's list of moves.
+-  A commit of its own because it names step 2's hash.
++- **Target:** `tools/test/apply-word.sh:147`, `E185_BASE_REV`'s default, and a dated
++  ⚑ note appended after the last one at the file's end, the form `E338`, `E266` step 2
++  and `E199` used ("This note sits below the last command because the lines above it are
++  cited by number"). The head note (`:38-46`) gains no line.
++- **Change:** the default reads step 2's commit, the one holding its promoted binary.
++  Before the move, measured and stated in the note: R6 green against the old pin with
++  the base's binary, and red against it only for this change with step 2's, R1 to R5
++  ok. A commit of its own because it names step 2's hash.
+ - **Build:** none. Phase 25 green.
+ - **Size:** S.
+ 
+@@ -297,8 +333,9 @@ each by name.
+ - **Expected:** Phase 171 reads R1, R2, R3, M0, M1 to M4 passed, 8 passed, 0 failed.
+   D is about 3N plus the per-wake cells, under 4N + 1,024 kB: cells of 4,096 to N are
+   each filled once (2N), and the end-of-stream wake at u = c copies N into a cell of 2N.
+-  Phase 100's and Phase 5's lines equal their baselines (the design's R4); Phase 25
+-  green under step 3's pin; the suite otherwise at its saved baseline.
++  Phase 100's and Phase 5's lines equal their baselines (the design's R4); Phase 58 and
++  Phase 61 green under step 2's re-pins; Phase 25 green under step 3's pin; the suite
++  otherwise at its saved baseline.
+ - **Named phase:** 171, `tools/test/capture-linear.sh`, judged by
+   `prog/gate-capture-linear.chiral`; each row is observed in a fixture the compiler under
+   test built.
+@@ -314,10 +351,14 @@ each by name.
+ 
+   R1's `len` part is what keeps M4 from passing R1 on a small delta, and R2's 4,095,
+   4,096 and 4,097 put a grow at the first cell's edge. The sizes stop at 1 MiB so the
+-  quadratic M1 and M2 allocate about 170 MiB under the 3,072 MB cap (design `:249-251`).
++  quadratic M1 and M2 allocate about 170 MiB in `rss` (design `:249-251`) and about 385
++  MiB in `bytes` (R2's 1 MiB + 1 at 128 MiB, R3's two streams at 128 MiB each, each
++  stream's `bcat` or 4,096-step sum 4,096 · k² / 2), each fixture its own process, run
++  one after another, under the 3,072 MB cap. M2 is the one mutant whose R1 red is
++  `bound` and `growth` with `len` ok; the judge header records its R1 reading.
+ - **Done when:** `tools/test/capture-linear.sh` prints `capture-linear: 8 passed, 0
+-  failed` with each mutant's red set equal to its pin, and Phases 5, 25 and 100 read as at
+-  their baselines.
++  failed` with each mutant's red set equal to its pin, and Phases 5, 25, 58, 61 and 100
++  read as at their baselines, 25, 58 and 61 under their moved pins.
+ 
+ ## 5. Residue and links
+ 
+@@ -332,7 +373,8 @@ each by name.
+   - Go `bytes.Buffer` and `io.ReadAll`, Rust `read_to_end`: owed research, unpinned (§1).
+ - **Follow-on and triggers:**
+   - `E349`'s step 0 anchors on `(def nb-drain-t TIFn` (`E349` SPEC `:240`, `:506`);
+-    landing after this, it inserts after `nb-pool-close-t`'s span by its own re-measure.
++    landing after this, it inserts after `nb-pool-close-t`'s span by its own re-measure,
++    and step 2's commit leaves it a ⚑ note saying so.
+   - `concurrency/CC6`'s mutant reorders `nb-drain` and `wait4`
+     (`docs/arcs/concurrency-arc.md:153`), a target dead since `bdf3a44e` and absent after
+     step 2: a `revisit` of that row, triggered by `E241`, sharpened here.
